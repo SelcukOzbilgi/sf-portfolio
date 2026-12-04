@@ -7,8 +7,8 @@ import { type SocialKind, SocialSign } from "@/components/sketch";
  * pointer, with its neighbours rising a little too, like the dock on a mac.
  */
 
-// each has either a sign drawn in code, or a picture: nithin's own drawings,
-// cut out of a sketch he sent, in public/images/logos
+// each has either a sign drawn in code, or a picture: hand drawings in
+// public/images/logos
 export type DockItem = {
   label: string;
   href: string;

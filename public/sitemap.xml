@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- TODO(efe): domain. temporary address; keep in step with SITE_URL in src/utils/site.ts -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://nithinaruswamy.com</loc>
-    <lastmod>2026-11-25</lastmod>
+    <loc>https://selcukefeozbilgi.vercel.app</loc>
+    <lastmod>2026-12-01</lastmod>
   </url>
 </urlset>
