@@ -4,7 +4,7 @@ export default function Document() {
   return (
     <Html lang="en">
       <Head>
-        {/* the hand-drawn golden gate, no background */}
+        {/* hagia sophia, hand-drawn in a mid cobalt (lighter in dark mode), no background */}
         <link rel="icon" href="/favicon.ico" sizes="48x48" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link
@@ -27,7 +27,7 @@ export default function Document() {
         />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/site.webmanifest" />
-        <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#c8432b" />
+        <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#4a72ff" />
         <meta name="theme-color" content="#ffffff" />
         <meta name="msapplication-TileColor" content="#ffffff" />
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
