@@ -155,9 +155,8 @@ export function Globe({
 }
 
 /*
- * private garden's fountain, after the drawing on that site: a wide fluted
- * basin on a plinth, a smaller bowl above it, and water falling from the jet
- * in a dome of broken lines.
+ * a fountain: a wide fluted basin on a plinth, a smaller bowl above it, and
+ * water falling from the jet in a dome of broken lines.
  */
 export function Fountain({ seed }: { seed: number }) {
   const pen = { seed, roughness: 0.7, stroke: INK, strokeWidth: 1.3 };
@@ -208,48 +207,6 @@ export function Fountain({ seed }: { seed: number }) {
           }),
           gen.ellipse(18, 12.5, 14, 2.2, { ...pen, seed: seed + 13 }),
           gen.line(18, 7, 18, 12, { ...pen, seed: seed + 14 }),
-        ]}
-      />
-    </svg>
-  );
-}
-
-/** the golden gate, in its own orange: san francisco's emblem in the byline */
-export function Bridge({ seed }: { seed: number }) {
-  const pen = { seed, roughness: 0.7, stroke: "#c8432b", strokeWidth: 1.5 };
-  return (
-    <svg
-      className="sign"
-      viewBox="0 0 46 32"
-      style={{ width: `${46 / 32}em` }}
-      aria-hidden="true"
-    >
-      <Paths
-        shapes={[
-          // deck, two towers, the cable slung between them, a few hangers
-          gen.line(2, 23, 44, 23, pen),
-          gen.line(14, 4, 14, 29, { ...pen, seed: seed + 1, strokeWidth: 1.9 }),
-          gen.line(32, 4, 32, 29, { ...pen, seed: seed + 2, strokeWidth: 1.9 }),
-          gen.path("M2 21 Q9 19 14 5 Q23 27 32 5 Q37 19 44 21", {
-            ...pen,
-            seed: seed + 3,
-            strokeWidth: 1.2,
-          }),
-          gen.line(19, 15, 19, 23, {
-            ...pen,
-            seed: seed + 4,
-            strokeWidth: 0.9,
-          }),
-          gen.line(23, 17, 23, 23, {
-            ...pen,
-            seed: seed + 5,
-            strokeWidth: 0.9,
-          }),
-          gen.line(27, 15, 27, 23, {
-            ...pen,
-            seed: seed + 6,
-            strokeWidth: 0.9,
-          }),
         ]}
       />
     </svg>

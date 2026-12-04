@@ -1,0 +1,194 @@
+/* ------------------------------------------------------------------ */
+/* winter in the scene (see components/winter)                          */
+/* ------------------------------------------------------------------ */
+
+/* one depth of falling snow, the size of the scene */
+.v2 .snow-layer {
+  position: absolute;
+  inset: 0;
+  --drop: calc(var(--u) * var(--tall) * 1px);
+  pointer-events: none;
+}
+
+/* the flake drawings every flake points at; takes no room */
+.v2 .snow-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.v2 .flake {
+  position: absolute;
+  top: -20px;
+  left: var(--x);
+  width: calc(var(--u) * var(--s));
+  opacity: var(--o);
+  animation: snow-fall var(--d) linear var(--delay) infinite;
+}
+
+/* the ink comes from the look; the drawings stroke in currentColor */
+.v2 .scene .snow-layer,
+.v2 .scene .snow-defs {
+  color: var(--snow-ink);
+}
+
+.v2 .flake svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  animation: snow-sway var(--w) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes snow-fall {
+  to {
+    translate: var(--blow) calc(var(--drop) + 40px);
+  }
+}
+
+@keyframes snow-sway {
+  from {
+    translate: -5px 0;
+    rotate: -35deg;
+  }
+  to {
+    translate: 5px 0;
+    rotate: 35deg;
+  }
+}
+
+/* snow piling up on the bridge, a layer at a time, then melting away */
+.v2 .scene-strip[data-stage] {
+  opacity: 0;
+  animation-duration: 80s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.v2 .scene-strip[data-stage="1"] {
+  animation-name: snow-pile-1;
+}
+.v2 .scene-strip[data-stage="2"] {
+  animation-name: snow-pile-2;
+}
+.v2 .scene-strip[data-stage="3"] {
+  animation-name: snow-pile-3;
+}
+.v2 .scene-strip[data-stage="4"] {
+  animation-name: snow-pile-4;
+}
+
+@keyframes snow-pile-1 {
+  0%,
+  2% {
+    opacity: 0;
+  }
+  9%,
+  92% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes snow-pile-2 {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  27%,
+  90% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes snow-pile-3 {
+  0%,
+  42% {
+    opacity: 0;
+  }
+  49%,
+  88% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes snow-pile-4 {
+  0%,
+  64% {
+    opacity: 0;
+  }
+  71%,
+  86% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* a little snow on her back; the scene moves it with her each picture, and
+   it is shaken off (and settles again) when she jumps */
+.v2 .runner .back-snow {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* she shakes from her middle */
+.v2 .runner .cat {
+  transform-origin: 50% 70%;
+}
+
+/* the clumps of it she shakes off (moved by script, see snowfall.tsx) */
+.v2 .snow-clump {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--u) * 2.4px);
+  height: calc(var(--u) * 2px);
+  margin: calc(var(--u) * -1px) 0 0 calc(var(--u) * -1.2px);
+  border: 1px solid var(--snow-ink);
+  border-radius: 50% 45% 50% 40%;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* a puff of snow where she lands */
+.v2 .runner .land-puff {
+  position: absolute;
+  left: 52%;
+  bottom: -2%;
+  width: 34%;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+
+/* while the tab is hidden nothing needs to move */
+.v2 .scene[data-paused] .flake,
+.v2 .scene[data-paused] .flake svg,
+.v2 .scene[data-paused] .scene-strip[data-stage] {
+  animation-play-state: paused;
+}
+
+/* no motion: nothing falls, and the snow has already settled */
+@media (prefers-reduced-motion: reduce) {
+  .v2 .snow-layer {
+    display: none;
+  }
+
+  .v2 .scene-strip[data-stage] {
+    animation: none;
+    opacity: 1;
+  }
+}

@@ -270,6 +270,11 @@ html {
   white-space: nowrap;
 }
 
+/* no email to copy yet (see AUTHOR_EMAIL in utils/site.ts) */
+.v2 .name[data-inert] {
+  cursor: auto;
+}
+
 .v2 .name-over {
   position: absolute;
   left: -0.24em;
@@ -407,7 +412,7 @@ html {
   object-fit: contain;
 }
 
-/* a one-colour shape used as a logo, tinted (the priceflag flag-bearer) */
+/* a one-colour shape used as a logo, tinted with css */
 .v2 .mark {
   display: inline-block;
   padding: 0.32em 0.26em 0.23em 0;
@@ -670,10 +675,10 @@ html {
 }
 
 /* ------------------------------------------------------------------ */
-/* the horse and the bridge                                            */
+/* the cat and the bosphorus                                           */
 /* ------------------------------------------------------------------ */
 
-/* somewhere for the horse to run (see scenes.tsx) */
+/* somewhere for the cat to run (see scenes.tsx) */
 .v2 .scene {
   position: absolute;
   z-index: -1;
@@ -719,25 +724,25 @@ html {
   overflow: visible;
 }
 
-/* the horse and anything that rides along with her */
-.v2 .rider {
+/* the cat and anything that goes along with her */
+.v2 .runner {
   position: absolute;
   left: 0;
   bottom: calc(var(--u) * (var(--ground) - 1.5) * 1px);
   visibility: hidden;
 }
 
-.v2 .rider[data-here] {
+.v2 .runner[data-here] {
   visibility: visible;
 }
 
-.v2 .rider {
+.v2 .runner {
   transform-origin: 50% 100%;
 }
 
 /* how to make her jump, until you have */
-.v2 .rider-hint,
-.v2 .rider-count {
+.v2 .runner-hint,
+.v2 .runner-count {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 5px);
@@ -753,23 +758,30 @@ html {
   white-space: nowrap;
 }
 
-.v2 .rider-hint {
+.v2 .runner-hint {
   opacity: 0;
   animation: hint-in 500ms ease 5200ms forwards;
 }
 
-.v2 .rider-hint::after {
+.v2 .runner-hint::after {
   content: "space to jump";
 }
 
 @media (hover: none) {
-  .v2 .rider-hint::after {
+  .v2 .runner-hint::after {
     content: "tap to jump";
   }
 }
 
-.v2 .scene[data-jumped] .rider-hint {
+.v2 .scene[data-jumped] .runner-hint {
   display: none;
+}
+
+/* with motion turned down she sits still, so there's nothing to jump */
+@media (prefers-reduced-motion: reduce) {
+  .v2 .runner-hint {
+    display: none;
+  }
 }
 
 @keyframes hint-in {
@@ -779,12 +791,12 @@ html {
 }
 
 /* how many she has cleared in a row */
-.v2 .rider-count:not([data-n]),
-.v2 .rider-count[data-n="00"] {
+.v2 .runner-count:not([data-n]),
+.v2 .runner-count[data-n="00"] {
   display: none;
 }
 
-.v2 .rider-count::after {
+.v2 .runner-count::after {
   content: "cleared " attr(data-n);
 }
 
@@ -854,13 +866,13 @@ html {
   }
 }
 
-.v2 .rider .horse {
+/* the cat: every picture of her drawn once, one shown at a time (see
+   components/istanbul/cat.tsx). her box is 60 x 40, feet 1.5 off the bottom */
+.v2 .runner .cat {
   display: block;
-  height: calc(var(--u) * 42px);
-  aspect-ratio: 300 / 204;
-  background: url(/images/horse.png) 0 0 / 1200% 100% no-repeat;
-  /* printed with the same worn ink as the text */
-  filter: var(--texture, none);
+  height: calc(var(--u) * 40px);
+  aspect-ratio: 60 / 40;
+  overflow: visible;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1103,7 +1115,7 @@ html {
   animation: none;
 }
 
-/* the bridge as far as it got, and the horse at the end of it. --h is the
+/* the bridge as far as it got, and the cat at the end of it. --h is the
    strip's height: smaller on a narrow window, so the break stays in view */
 .v2 .lost-road {
   --h: min(calc(var(--u) * 150px), 29vw);
@@ -1121,15 +1133,16 @@ html {
   overflow: visible;
 }
 
-.v2 .lost-horse {
+/* .lost-road wins over the strip's own svg rule above: she's an svg too */
+.v2 .lost-road .lost-cat {
   position: absolute;
-  /* her feet on the deck, a little back from the edge */
+  /* sitting on the deck, a little back from the edge; her box is 60 x 40
+     with her feet 1.5 off the bottom, drawn to the deck's scale */
   left: calc(var(--h) * 352 / 142);
-  bottom: calc(var(--h) * 35.5 / 142);
-  height: calc(var(--h) * 42 / 142);
-  aspect-ratio: 300 / 204;
+  bottom: calc(var(--h) * 34 / 142);
+  width: auto;
+  height: calc(var(--h) * 40 / 142);
+  aspect-ratio: 60 / 40;
   translate: -100% 0;
-  /* the last picture on the plate: standing */
-  background: url(/images/horse.png) 100% 0 / 1200% 100% no-repeat;
-  filter: url(#tx-horse-0);
+  overflow: visible;
 }

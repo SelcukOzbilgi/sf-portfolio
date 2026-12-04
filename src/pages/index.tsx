@@ -1,6 +1,7 @@
 import NextLink from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dock, type DockItem, keepDockInView } from "@/components/dock";
+import { Bosphorus } from "@/components/istanbul/icon";
 import { LOOK, TEXT_FAMILY, TextureFilters } from "@/components/options";
 import {
   follow,
@@ -10,10 +11,10 @@ import {
 } from "@/components/pixel-preview";
 import { RulerIntro } from "@/components/ruler-intro";
 import { Scene } from "@/components/scenes";
-import { Bridge, Fountain, Globe, Sign, underline } from "@/components/sketch";
+import { Fountain, Globe, Sign, underline } from "@/components/sketch";
 import { labelLinks } from "@/utils/label-links";
 import { copyText, shuffleText } from "@/utils/shuffle-text";
-import { AUTHOR_EMAIL } from "@/utils/site";
+import { AUTHOR_EMAIL, PROFILES, SAID_WHO, SHUFLOW } from "@/utils/site";
 
 /*
  * the whole site: a name and a few short paragraphs about right now, sized
@@ -50,95 +51,55 @@ type Link = {
 type Net = { net: string };
 type Token = string | Link | Net;
 
+// no public address yet: the name is then plain text, not a button
+const HAS_EMAIL = AUTHOR_EMAIL !== "";
+
 const favicon = (domain: string) =>
   `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 
-const NAME = "Nithin.";
+const NAME = "Efe.";
 const GREETING = "Hey, I'm";
 
 const COPY: Token[][] = [
   [
-    "Everything I do is for the 8 year old & 80 year old version of myself. I'm active on ",
+    "I'm a founder in Istanbul, building AI-native products that quietly take the busywork off people's plates. I'm usually somewhere on ",
     { net: "the internet" },
-    " & on a gap year from ",
+    ".",
+  ],
+  [
+    "Right now I'm building AI automation at ",
     {
-      // "Cal" in the university's own script, in california gold
-      text: "Cal",
-      wordless: true,
-      mark: [
-        "https://upload.wikimedia.org/wikipedia/commons/8/8b/California_Golden_Bears_logo.svg",
-        "#fdb515",
-        1.44,
-      ],
+      text: SHUFLOW.name,
+      href: SHUFLOW.url,
+      logoSrc: "/images/logos/shuflow.png",
+      preview: "shuflow",
     },
     ".",
   ],
   [
-    "I'm building the future of dynamic pricing at ",
+    "On the side, I ship hackathon projects: ",
     {
-      text: "Priceflag",
-      href: "https://priceflag.org/",
-      // the flag-bearer from the priceflag logo, on his own
-      mark: ["/images/logos/priceflag-mark.svg", "#141414", 0.62],
-      preview: "priceflag",
-      moving: true,
+      text: SAID_WHO.name,
+      href: SAID_WHO.url,
+      logoSrc: "/images/logos/said-who.png",
+      preview: "said-who",
     },
-    ", and breaking AI agents at ",
-    {
-      text: "Idler",
-      href: "https://idler.ai/",
-      logo: "idler.ai",
-      preview: "idler-widget-factory",
-      moving: true,
-    },
-    " (YC S25).",
-  ],
-  [
-    "Outside of work, I ",
-    {
-      text: "travel",
-      href: "https://travel.nithinaruswamy.com/",
-      preview: "travel",
-      moving: true,
-    },
-    // the projects page is switched off for now (see next.config.ts)
-    ", play pickleball, and tend my ",
-    {
-      text: "Private Garden",
-      href: "https://studio.nithinaruswamy.com",
-      icon: "fountain",
-      preview: "private-garden",
-      moving: true,
-    },
-    ".",
+    " finds the original source of a quote.",
   ],
 ];
 
 const SOCIALS: readonly DockItem[] = [
   {
-    label: "Twitter",
-    href: "https://x.com/nithinaru",
+    ...PROFILES.x,
     drawing: "/images/logos/social-twitter.png",
   },
   {
-    label: "LinkedIn",
-    href: "https://www.linkedin.com/in/aruswamy",
+    ...PROFILES.linkedin,
     sign: "linkedin",
   },
   {
-    label: "GitHub",
-    href: "https://github.com/nithinaru",
+    ...PROFILES.github,
     drawing: "/images/logos/social-github.png",
-  },
-  {
-    label: "Cosmos",
-    href: "https://www.cosmos.so/nithinaru",
-    sign: "cosmos",
-  },
-  {
-    label: "Scholar",
-    href: "https://scholar.google.com/citations?user=jqQkW0AAAAAJ&hl=en&oi=ao",
-    sign: "scholar",
   },
 ];
 
@@ -279,7 +240,8 @@ export default function Home() {
   });
 
   /*
-   * clicking the name copies my email. the chip over its box, which normally
+   * clicking the name copies my email (only once there is one: see
+   * AUTHOR_EMAIL in utils/site.ts). the chip over its box, which normally
    * gives the box's size, shuffles into "Email copied" (after the Available
    * pill on justinschueler.com) and shuffles back when the pointer leaves.
    */
@@ -379,7 +341,7 @@ export default function Home() {
         ) : null}
         {logo ? (
           <span className="logo">
-            {/* biome-ignore lint/performance/noImgElement: tiny remote logo */}
+            {/* biome-ignore lint/performance/noImgElement: tiny logo */}
             <img src={logo} alt="" width={32} height={32} />
           </span>
         ) : null}
@@ -479,7 +441,7 @@ export default function Home() {
         } as React.CSSProperties
       }
     >
-      {/* the horse on the golden gate, along the bottom */}
+      {/* the cat on the bosphorus, along the bottom */}
       <Scene show={stage === "settled"} />
 
       <div className="v2-column" ref={columnRef}>
@@ -487,28 +449,37 @@ export default function Home() {
           <h1 ref={nameRef}>
             {/* the space is inside the run, so a selection is grainy across it */}
             <span className="tx">{words(GREETING, at)} </span>
-            {/* biome-ignore lint/a11y/useSemanticElements: a button can't sit inside the heading's text run */}
+            {/* a button only once there's an email to copy; it can't be a real
+                <button>, which can't sit inside the heading's text run */}
             <span
               className="name"
-              role="button"
-              tabIndex={0}
-              aria-label="Nithin. Copy my email address"
-              onClick={(e) => copyEmail(e.detail === 0 || lastTouch.current)}
-              onPointerDown={(e) => {
-                lastTouch.current = e.pointerType !== "mouse";
-              }}
-              onPointerLeave={putBack}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  copyEmail(true);
-                }
-              }}
+              data-inert={HAS_EMAIL ? undefined : ""}
+              {...(HAS_EMAIL
+                ? {
+                    role: "button",
+                    tabIndex: 0,
+                    "aria-label": `${NAME} Copy my email address`,
+                    onClick: (e: React.MouseEvent) =>
+                      copyEmail(e.detail === 0 || lastTouch.current),
+                    onPointerDown: (e: React.PointerEvent) => {
+                      lastTouch.current = e.pointerType !== "mouse";
+                    },
+                    onPointerLeave: putBack,
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        copyEmail(true);
+                      }
+                    },
+                  }
+                : {})}
             >
               <span className="tx">{words(NAME, at)}</span>
-              <output className="sr-only">
-                {copied ? "Email copied" : ""}
-              </output>
+              {HAS_EMAIL ? (
+                <output className="sr-only">
+                  {copied ? "Email copied" : ""}
+                </output>
+              ) : null}
               {/* a cobalt text box, as a design tool shows a selected
                   layer: outline, a handle on each corner, its size on a chip.
                   it's drawn once the opening is over (see .name-box) */}
@@ -520,17 +491,18 @@ export default function Home() {
               </span>
             </span>
           </h1>
-          {/* where i am, after locomotive.ca's footer: the bridge, the
-              coordinates stacked between arrows, and the state on a plate */}
+          {/* where i am, after locomotive.ca's footer: the bosphorus
+              bridge, the coordinates stacked between arrows, and the
+              country code on a plate */}
           <p className="where">
-            <Bridge seed={43} />
-            <span className="tx">San Francisco </span>
+            <Bosphorus seed={43} />
+            <span className="tx">Istanbul </span>
             <span className="coords">
-              <span>← 37.7749 →</span>
-              <span>→ 122.4194 ←</span>
+              <span>← 41.0082 →</span>
+              <span>→ 28.9784 ←</span>
             </span>
-            <span className="tx">California </span>
-            <Sign shape="box" label="CA" seed={9} />
+            <span className="tx">Türkiye </span>
+            <Sign shape="box" label="TR" seed={9} />
           </p>
         </header>
 

@@ -102,26 +102,6 @@ export function TextureFilters() {
           {grain("w", 2, 0.75)}
           <feComposite in="w-edges" in2="w-specks" operator="in" />
         </filter>
-        {/* press again, printed a few different ways: the horse takes a
-            different one each frame so her grain moves with her */}
-        {[0, 1, 2].map((k) => (
-          <filter
-            key={k}
-            id={`tx-horse-${k}`}
-            x="-10%"
-            y="-20%"
-            width="120%"
-            height="140%"
-          >
-            {rough(`h${k}`, 1.3, 9 + k * 7)}
-            {grain(`h${k}`, 1.1, 1.3, 4 + k * 5)}
-            <feComposite
-              in={`h${k}-edges`}
-              in2={`h${k}-specks`}
-              operator="in"
-            />
-          </filter>
-        ))}
       </defs>
     </svg>
   );
