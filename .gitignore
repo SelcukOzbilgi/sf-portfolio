@@ -6,3 +6,9 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# local notes and tooling
+.notes/
+.claude/
+sf-portfolio-inceleme.md
+.playwright-mcp/
