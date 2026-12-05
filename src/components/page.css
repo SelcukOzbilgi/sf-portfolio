@@ -1,0 +1,884 @@
+/* ------------------------------------------------------------------ */
+/* the pages besides the front one (see components/page.tsx)           */
+/* ------------------------------------------------------------------ */
+
+/* the front page is one window-sized frame; these scroll like a page */
+.v2.page {
+  --sample: #686d73; /* made-up entries, waiting for real ones */
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  display: block;
+  min-height: 100svh;
+  padding: clamp(56px, 12vh, 112px) 24px clamp(72px, 14vh, 136px);
+}
+
+.v2.page .v2-column {
+  margin: 0 auto;
+}
+
+/* no opening here: the box is dragged out as soon as the page is up */
+.v2.page .rest,
+.v2.page .part {
+  margin-top: 2.6em;
+}
+
+.v2.page h2 {
+  font-size: 1.24em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.9em;
+}
+
+/* ------------------------------------------------------------------ */
+/* work: the timeline                                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * a dimension down the left, like the guides on the front page: a cobalt
+ * line capped at both ends, with a handle at each job, as a design tool
+ * marks the corners of a selected layer.
+ */
+.v2 .timeline {
+  position: relative;
+  padding-left: 1.7em;
+}
+
+.v2 .timeline::before {
+  content: "";
+  position: absolute;
+  left: 0.32em;
+  top: 0.55em;
+  bottom: 0.4em;
+  width: 9px;
+  margin-left: -4px;
+  border-block: 1px solid var(--blue);
+  background:
+    linear-gradient(var(--blue), var(--blue)) 50% 0 / 1px 100% no-repeat;
+}
+
+.v2 .job {
+  position: relative;
+}
+
+.v2 .job + .job {
+  margin-top: 1.5em;
+}
+
+.v2 .job::before {
+  content: "";
+  position: absolute;
+  left: calc(-1.7em + 0.32em - 4px);
+  top: 0.48em;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--blue);
+  background: #fff;
+}
+
+/* the years, small and heavy, like the coordinates under the name */
+.v2 .years {
+  display: block;
+  font-family: var(--font-label), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 0.62em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2 .job-note {
+  font-size: 0.9em;
+  margin-top: 0.15em;
+}
+
+/* a made-up job: pencil grey, its handle an empty dashed frame */
+.v2 .job[data-sample] {
+  color: var(--sample);
+}
+
+.v2 .job[data-sample]::before {
+  border-style: dashed;
+}
+
+/* ------------------------------------------------------------------ */
+/* work: everything built                                              */
+/* ------------------------------------------------------------------ */
+
+.v2 .works > li + li {
+  margin-top: 1.25em;
+}
+
+/* the logo on the left, the name and what it is beside it */
+.v2 .work {
+  display: grid;
+  grid-template-columns: 1.9em 1fr;
+  column-gap: 0.75em;
+  align-items: start;
+}
+
+.v2 .work-logo {
+  grid-row: span 2;
+  width: 1.9em;
+  height: 1.9em;
+  margin-top: 0.12em;
+}
+
+.v2 .work-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 22%;
+  object-fit: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* an empty slot: a frame with nothing in it yet, dashed */
+.v2 .work[data-sample] .work-logo {
+  border: 1px dashed var(--blue);
+  border-radius: 22%;
+}
+
+.v2 .work[data-sample] {
+  color: var(--sample);
+}
+
+.v2 .work-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6em;
+}
+
+.v2 .work-name .lnk {
+  outline-offset: 3px;
+}
+
+.v2 .work-kind {
+  color: var(--sample);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.02em;
+}
+
+.v2 .work-about {
+  font-size: 0.9em;
+}
+
+/* ------------------------------------------------------------------ */
+/* work: the three parts, stories from hackathons, the blog            */
+/* ------------------------------------------------------------------ */
+
+/* the hub's line, and its parts drawn like project logos */
+.v2 .hub-line {
+  margin-bottom: 1.6em;
+}
+
+.v2 .work-logo .social {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* on a part: the three in a row, the one you're on in cobalt */
+.v2 .part-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 1.4em;
+  font-size: 0.9em;
+}
+
+.v2 .part-dot {
+  padding: 0 0.6em;
+  color: var(--sample);
+}
+
+.v2 .part-here {
+  color: var(--blue);
+}
+
+.v2 :is(.stories, .posts) > li + li {
+  margin-top: 1.5em;
+}
+
+/* when (and where), small, as on the life page */
+.v2 :is(.story, .post) .when {
+  display: flex;
+  gap: 0.9em;
+  margin-bottom: 0.35em;
+  font-family: var(--font-label), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 0.62em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+
+.v2 .story-event {
+  color: var(--blue);
+}
+
+/* a story's title is an h3, a post's an h2 (the blog has no other heading
+   under the page's), but both are set the same, a step under a part's h2 */
+.v2.page :is(.story-title, .post-title) {
+  font-size: 1.05em;
+  line-height: 1.35;
+  letter-spacing: normal;
+  margin-bottom: 0.3em;
+}
+
+.v2 .story p.tx,
+.v2 .post-about {
+  font-size: 0.9em;
+}
+
+.v2 .story p.tx + p.tx {
+  margin-top: 0.7em;
+}
+
+.v2 :is(.story, .post)[data-sample] :is(p.tx, .story-title, .post-title) {
+  color: var(--sample);
+}
+
+/* ------------------------------------------------------------------ */
+/* life: the slices                                                    */
+/* ------------------------------------------------------------------ */
+
+.v2 .slice .rule {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 1.9em 0 1.7em;
+  overflow: visible;
+}
+
+/* when, and whether it's a note or a post */
+.v2 .slice-when {
+  display: flex;
+  gap: 0.9em;
+  margin-bottom: 0.5em;
+  font-family: var(--font-label), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 0.62em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+
+.v2 .slice-when span {
+  color: var(--blue);
+}
+
+.v2 .slice h2 {
+  margin-bottom: 0.5em;
+}
+
+/* a note is a passing thought: set a little larger, with no title */
+.v2 .slice[data-kind="note"] p.tx {
+  font-size: 1.08em;
+}
+
+.v2 .slice p.tx + p.tx {
+  margin-top: 0.9em;
+}
+
+.v2 .slice[data-sample] :is(p.tx, h2) {
+  color: var(--sample);
+}
+
+/* ------------------------------------------------------------------ */
+/* life: the cat at the bottom of the pile                             */
+/* ------------------------------------------------------------------ */
+
+.v2 .pet {
+  margin-top: 3.4em;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.v2 .pet-cat {
+  position: relative;
+  display: block;
+  padding: 6px;
+  margin: -6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.v2 .pet-cat:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.v2 .pet-drawing {
+  display: block;
+  height: 46px;
+  aspect-ratio: 60 / 40;
+  overflow: visible;
+}
+
+/*
+ * what she does when petted (see istanbul/pet-cat.tsx): the svg carries the
+ * act and its length (--act), and each layer of her has its own keyframes.
+ * the origins are in the drawing's own units: her feet are at 38.5, the
+ * middle of her at 29.5, her head round 38.6 13.6
+ */
+.v2 .pet-drawing g {
+  transform-box: view-box;
+}
+
+.v2 .pet-drawing :is(.pc-sit, .pc-stretch) {
+  transform-origin: 29.5px 38.5px;
+}
+
+.v2 .pet-drawing .pc-trunk {
+  transform-origin: 25px 38.5px;
+}
+
+.v2 .pet-drawing .pc-near {
+  transform-origin: 38px 24px;
+}
+
+.v2 .pet-drawing .pc-head {
+  transform-origin: 36px 16.5px;
+}
+
+.v2 .pet-drawing :is(.pc-stretch, .pc-up, .pc-shut) {
+  opacity: 0;
+}
+
+/* with motion turned down she stays put; a blink or a purr shuts her eyes */
+@media (prefers-reduced-motion: reduce) {
+  .v2 .pet-drawing:is([data-act="blink"], [data-act="knead"]) .pc-open {
+    opacity: 0;
+  }
+
+  .v2 .pet-drawing:is([data-act="blink"], [data-act="knead"]) .pc-shut {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2 .pet-drawing[data-act] * {
+    animation-duration: var(--act);
+    animation-timing-function: ease-in-out;
+  }
+
+  /* mew!: a little happy hop */
+  .v2 .pet-drawing[data-act="hop"] .pc-sit {
+    animation-name: pc-hop;
+  }
+
+  /* meow?: head on one side */
+  .v2 .pet-drawing[data-act="tilt"] .pc-head {
+    animation-name: pc-tilt;
+  }
+
+  /* mrrrrp?: looks back over her shoulder, then up ahead */
+  .v2 .pet-drawing[data-act="look"] .pc-head {
+    animation-name: pc-look;
+  }
+
+  /* nya~: turns round once and sits back down */
+  .v2 .pet-drawing[data-act="spin"] .pc-sit {
+    animation-name: pc-spin;
+  }
+
+  /* mrow.: a long stretch */
+  .v2 .pet-drawing[data-act="stretch"] .pc-sit {
+    animation-name: pc-stretch-out;
+  }
+
+  .v2 .pet-drawing[data-act="stretch"] .pc-stretch {
+    animation-name: pc-stretch-in;
+  }
+
+  /* prrr…: kneading, eyes shut, breathing */
+  .v2 .pet-drawing[data-act="knead"] .pc-near {
+    animation-name: pc-knead-near;
+  }
+
+  .v2 .pet-drawing[data-act="knead"] .pc-far {
+    animation-name: pc-knead-far;
+  }
+
+  .v2 .pet-drawing[data-act="knead"] .pc-trunk {
+    animation-name: pc-breathe;
+  }
+
+  .v2 .pet-drawing[data-act="knead"] .pc-head {
+    animation-name: pc-breathe-head;
+  }
+
+  .v2 .pet-drawing:is([data-act="knead"], [data-act="groom"]) .pc-open {
+    animation-name: pc-eyes-open;
+  }
+
+  .v2 .pet-drawing:is([data-act="knead"], [data-act="groom"]) .pc-shut {
+    animation-name: pc-eyes-shut;
+  }
+
+  /* *slow blink*: eyes slowly shut and open, head softly down */
+  .v2 .pet-drawing[data-act="blink"] .pc-open {
+    animation-name: pc-blink-open;
+  }
+
+  .v2 .pet-drawing[data-act="blink"] .pc-shut {
+    animation-name: pc-blink-shut;
+  }
+
+  .v2 .pet-drawing[data-act="blink"] .pc-head {
+    animation-name: pc-soften;
+  }
+
+  /* mrrp.: tail flick and an ear twitch */
+  .v2 .pet-drawing[data-act="flick"] .pc-down {
+    animation-name: pc-flick-down;
+  }
+
+  .v2 .pet-drawing[data-act="flick"] .pc-up {
+    animation-name: pc-flick-up;
+  }
+
+  .v2 .pet-drawing[data-act="flick"] .pc-head {
+    animation-name: pc-twitch;
+  }
+
+  /* mrrm.: licks a paw */
+  .v2 .pet-drawing[data-act="groom"] .pc-near {
+    animation-name: pc-paw-up;
+  }
+
+  .v2 .pet-drawing[data-act="groom"] .pc-head {
+    animation-name: pc-lick;
+  }
+
+  /* meep.: wiggles, pounces at something, comes back */
+  .v2 .pet-drawing[data-act="pounce"] .pc-sit {
+    animation-name: pc-pounce;
+  }
+}
+
+@keyframes pc-hop {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  18% {
+    transform: translate(0, 0.5px) scale(1.04, 0.9);
+  }
+  45% {
+    transform: translate(0, -4px) scale(0.98, 1.03);
+  }
+  70% {
+    transform: translate(0, 0) scale(1.05, 0.9);
+  }
+  85% {
+    transform: translate(0, 0) scale(0.99, 1.02);
+  }
+}
+
+@keyframes pc-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: rotate(-15deg);
+  }
+}
+
+@keyframes pc-look {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  10%,
+  42% {
+    transform: rotate(0deg) scale(-1, 1);
+  }
+  52% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  66%,
+  82% {
+    transform: rotate(-10deg) scale(1, 1);
+  }
+}
+
+@keyframes pc-spin {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  12% {
+    transform: translate(0, 0.5px) scale(1.03, 0.94);
+  }
+  /* edge on she flips straight over, so she's never drawn as a sliver */
+  28% {
+    transform: translate(0, -3px) scale(0.3, 1);
+  }
+  28.1% {
+    transform: translate(0, -3px) scale(-0.3, 1);
+  }
+  50% {
+    transform: translate(0, -3.5px) scale(-1, 1);
+  }
+  72% {
+    transform: translate(0, -3px) scale(-0.3, 1);
+  }
+  72.1% {
+    transform: translate(0, -3px) scale(0.3, 1);
+  }
+  86% {
+    transform: translate(0, 0.4px) scale(1.03, 0.94);
+  }
+}
+
+@keyframes pc-stretch-out {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  11% {
+    opacity: 1;
+    transform: scale(1.02, 0.93);
+  }
+  12%,
+  84% {
+    opacity: 0;
+    transform: scale(1.02, 0.93);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1.02, 0.93);
+  }
+}
+
+@keyframes pc-stretch-in {
+  0%,
+  11%,
+  85%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12%,
+  84% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(1.2px, 0);
+  }
+}
+
+@keyframes pc-knead-near {
+  0%,
+  25%,
+  50%,
+  75%,
+  100% {
+    transform: translate(0, 0);
+  }
+  12%,
+  37%,
+  62% {
+    transform: translate(0.3px, -2px);
+  }
+}
+
+@keyframes pc-knead-far {
+  0%,
+  12%,
+  37%,
+  62%,
+  88%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25%,
+  50%,
+  75% {
+    transform: translate(0.3px, -2px);
+  }
+}
+
+@keyframes pc-breathe {
+  0%,
+  50%,
+  100% {
+    transform: scale(1, 1);
+  }
+  25%,
+  75% {
+    transform: scale(1.01, 1.035);
+  }
+}
+
+@keyframes pc-breathe-head {
+  0%,
+  50%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25%,
+  75% {
+    transform: translate(0, -0.9px);
+  }
+}
+
+@keyframes pc-eyes-open {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  10%,
+  88% {
+    opacity: 0;
+  }
+}
+
+@keyframes pc-eyes-shut {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  88% {
+    opacity: 1;
+  }
+}
+
+@keyframes pc-blink-open {
+  0%,
+  12%,
+  82%,
+  100% {
+    opacity: 1;
+  }
+  30%,
+  64% {
+    opacity: 0;
+  }
+}
+
+@keyframes pc-blink-shut {
+  0%,
+  12%,
+  82%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  64% {
+    opacity: 1;
+  }
+}
+
+@keyframes pc-soften {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: translate(0, 0.6px) rotate(5deg);
+  }
+}
+
+@keyframes pc-flick-down {
+  0%,
+  12%,
+  36%,
+  56%,
+  80%,
+  100% {
+    opacity: 1;
+  }
+  15%,
+  33%,
+  59%,
+  77% {
+    opacity: 0;
+  }
+}
+
+@keyframes pc-flick-up {
+  0%,
+  12%,
+  36%,
+  56%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  33%,
+  59%,
+  77% {
+    opacity: 1;
+  }
+}
+
+@keyframes pc-twitch {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-5deg);
+  }
+  28% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes pc-paw-up {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  22%,
+  80% {
+    transform: translate(0.6px, -9px) rotate(-8deg);
+  }
+}
+
+@keyframes pc-lick {
+  0%,
+  15%,
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  50%,
+  70% {
+    transform: rotate(18deg);
+  }
+  40%,
+  60% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes pc-pounce {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1, 1);
+  }
+  22% {
+    transform: translate(-1px, 0.8px) rotate(0deg) scale(1.03, 0.86);
+  }
+  32% {
+    transform: translate(-0.4px, 0.8px) rotate(0deg) scale(1.03, 0.86);
+  }
+  42% {
+    transform: translate(-1px, 0.8px) rotate(0deg) scale(1.03, 0.86);
+  }
+  60% {
+    transform: translate(4.5px, -2.6px) rotate(-5deg) scale(1, 1.01);
+  }
+  76% {
+    transform: translate(4.5px, 0) rotate(0deg) scale(1.04, 0.9);
+  }
+}
+
+/* what she says, on a cobalt chip like the size over the name */
+.v2 .pet-chip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  translate: -50% 0;
+  padding: 1px 5px 2px;
+  border-radius: 2px;
+  background: var(--blue);
+  color: #fff;
+  font:
+    600 9px / 1.3 var(--font-mono),
+    ui-monospace,
+    monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.v2 .pet-chip[data-says]:not([data-says=""])::after {
+  content: attr(data-says);
+}
+
+/* nothing to say: a hint, but only while the pointer or focus is on her */
+.v2 .pet-chip:is(:not([data-says]), [data-says=""]) {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.v2 .pet-chip:is(:not([data-says]), [data-says=""])::after {
+  content: "click to pet";
+}
+
+@media (hover: none) {
+  .v2 .pet-chip:is(:not([data-says]), [data-says=""])::after {
+    content: "tap to pet";
+  }
+}
+
+.v2
+  .pet-cat:is(:hover, :focus-visible)
+  .pet-chip:is(:not([data-says]), [data-says=""]) {
+  opacity: 1;
+}
+
+/* with motion turned down the box is simply there, as on the 404 page */
+@media (prefers-reduced-motion: reduce) {
+  .v2.page .name-box,
+  .v2.page .name-box i,
+  .v2.page .name-box::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .v2.page {
+    padding-top: 48px;
+  }
+
+  .v2.page h1 {
+    font-size: 1.9em;
+  }
+}
+
+/*
+ * a drawing beside the heading (the life page's surfer, components/surfer):
+ * hung off a point at the end of the heading's last line, on its baseline,
+ * so it never pushes the heading onto another line
+ */
+.v2 .h1-beside {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
+.v2 .h1-beside > svg {
+  position: absolute;
+  bottom: -0.1em;
+  left: 0.45em;
+  height: 1.25em;
+  width: auto;
+  overflow: visible;
+}
+
+@media (max-width: 480px) {
+  .v2 .h1-beside > svg {
+    left: 0.35em;
+    height: 0.95em;
+  }
+}
