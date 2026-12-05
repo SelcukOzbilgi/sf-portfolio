@@ -29,7 +29,7 @@ import type { Look } from "@/components/winter/look";
 
 export const CAT_W = 60;
 export const CAT_H = 40;
-const GROUND = 38.5;
+export const GROUND = 38.5;
 
 export const RUN = 12; // pictures in one stride
 /** the pictures after the stride */
@@ -89,7 +89,7 @@ const pen = (colour: string, seed: number, weight: number) => ({
 /* a pose, and how to draw one                                        */
 /* ---------------------------------------------------------------- */
 
-type Pose = {
+export type Pose = {
   shoulder: Pt;
   hip: Pt;
   arch: number; // how far the back bows up between them
@@ -196,7 +196,7 @@ const quad = (a: Pt, c: Pt, b: Pt, t: number): Pt => [
   (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1],
 ];
 
-const head = (at: Pt, nod: number, seed: number): Drawable[] => {
+const head = (at: Pt, nod: number, seed: number, shut = false): Drawable[] => {
   const p = (dx: number, dy: number): [number, number] => {
     const q = rot([at[0] + dx, at[1] + dy], at, nod);
     return [n(q[0]), n(q[1])];
@@ -234,11 +234,17 @@ const head = (at: Pt, nod: number, seed: number): Drawable[] => {
     gen.linearPath([p(-1.2, -2.2), p(-0.4, -3.4), p(0.4, -2.4), p(1.2, -3.4)], {
       ...pen(RUST, seed + 4, 0.7),
     }),
-    gen.ellipse(n(ex), n(ey), 1.5, 1.1, {
-      ...pen(INK, seed + 5, 0.5),
-      fill: INK,
-      fillStyle: "solid",
-    }),
+    // her eye, or with it shut a little curve, as cats close them
+    shut
+      ? gen.curve([p(1.4, -1.4), p(2.3, -0.7), p(3.2, -1.3)], {
+          ...pen(INK, seed + 5, 0.7),
+          roughness: 0.3,
+        })
+      : gen.ellipse(n(ex), n(ey), 1.5, 1.1, {
+          ...pen(INK, seed + 5, 0.5),
+          fill: INK,
+          fillStyle: "solid",
+        }),
     gen.circle(n(nx), n(ny), 1, {
       ...pen(INK, seed + 6, 0.4),
       fill: INK,
@@ -296,7 +302,7 @@ const backAt = (s: Pose) => {
   return { rump, withers, top };
 };
 
-const drawPose = (s: Pose, seed: number): Drawable[] => {
+export const drawPose = (s: Pose, seed: number): Drawable[] => {
   const { rump, withers, top } = backAt(s);
   const neck = add(s.head, rot([-3, -1.6], [0, 0], s.nod));
   const throat = add(s.head, rot([-0.4, 3.4], [0, 0], s.nod));
@@ -582,8 +588,16 @@ const land: Pose = {
   wave: 0.95,
 };
 
-/** sitting on the quay, looking out at the water, tail round her feet */
-const sitting = (seed: number): Drawable[] => {
+/**
+ * sitting on the quay, looking out at the water, tail round her feet, in the
+ * layers the life page moves on their own: the far front leg, her body (with
+ * the haunch and back paw), the near front leg, the tail, the head. `shut`
+ * closes her eye, `flick` lifts the tip of her tail
+ */
+export const sittingParts = (
+  seed: number,
+  { shut = false, flick = false } = {},
+) => {
   const coat = (s: number) => ({
     ...pen(RUST, s, 1.1),
     fill: COAT,
@@ -594,7 +608,7 @@ const sitting = (seed: number): Drawable[] => {
   });
   const at: Pt = [38.6, 13.6];
   const body = `M 15.5 ${GROUND} Q 11.5 27 21 22.6 Q 27 19.6 33.6 18.8 Q 34.6 15.2 ${P(add(at, [-2.8, -1.2]))} L ${P(add(at, [-0.4, 3.4]))} Q 41.6 21 39.4 27.4 L 38.4 ${GROUND - 0.6} Z`;
-  const out: Drawable[] = [
+  const far: Drawable[] = [
     // the far front leg, just showing behind the near one
     ...limb(
       [
@@ -606,6 +620,8 @@ const sitting = (seed: number): Drawable[] => {
       false,
     ),
     paw([35.2, GROUND], seed + 2, false),
+  ];
+  const trunk: Drawable[] = [
     gen.path(body, { ...BLANK, seed }),
     gen.path(body, coat(seed)),
   ];
@@ -614,8 +630,8 @@ const sitting = (seed: number): Drawable[] => {
     [25.4, 21.4, 26.6, 24.6],
     [29.4, 20.2, 30, 23.4],
   ].entries())
-    out.push(gen.line(x0, y0, x1, y1, pen(RUST, seed + 10 + k, 1.2)));
-  out.push(
+    trunk.push(gen.line(x0, y0, x1, y1, pen(RUST, seed + 10 + k, 1.2)));
+  trunk.push(
     // her haunch, and the back paw tucked in front of it
     gen.ellipse(22.8, 32.6, 12, 10, { ...BLANK, seed }),
     gen.ellipse(22.8, 32.6, 12, 10, {
@@ -633,6 +649,8 @@ const sitting = (seed: number): Drawable[] => {
       ...pen(RUST, seed + 22, 0.9),
     }),
     paw([30, GROUND], seed + 23, true),
+  );
+  const near: Drawable[] = [
     ...limb(
       [
         [37.6, 24],
@@ -643,26 +661,35 @@ const sitting = (seed: number): Drawable[] => {
       true,
     ),
     paw([39.6, GROUND], seed + 25, true),
-    // the tail, out behind her and back round along the ground
-    ...limb(
-      [
-        [16.4, 36.6],
-        [11.2, 37.6],
-        [14, 39.3],
-        [24, 39.5],
-        [34, 39.4],
+  ];
+  // the tail, out behind her and back round along the ground; flicked, the
+  // tip comes up off the ground in front of her paws
+  const tip: Pt[] = flick
+    ? [
+        [41.6, 37.4],
+        [44.2, 33.4],
+        [43.4, 30.2],
+      ]
+    : [
         [42.6, 38.4],
         [44.6, 35.8],
-      ],
+      ];
+  const tail: Drawable[] = [
+    ...limb(
+      [[16.4, 36.6], [11.2, 37.6], [14, 39.3], [24, 39.5], [34, 39.4], ...tip],
       seed + 30,
       true,
     ),
     gen.line(12, 36.4, 11.6, 39.4, pen(RUST, seed + 31, 1.1)),
     gen.line(21, 37.8, 21.4, 40.8, pen(RUST, seed + 32, 1.1)),
     gen.line(31, 37.9, 31.2, 40.9, pen(RUST, seed + 33, 1.1)),
-    ...head(at, 0, seed + 40),
-  );
-  return out;
+  ];
+  return { far, trunk, near, tail, head: head(at, 0, seed + 40, shut) };
+};
+
+const sitting = (seed: number): Drawable[] => {
+  const { far, trunk, near, tail, head } = sittingParts(seed);
+  return [...far, ...trunk, ...near, ...tail, ...head];
 };
 
 const POSE_OF = (i: number): Pose | null =>
