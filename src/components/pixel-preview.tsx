@@ -187,3 +187,24 @@ export function PixelPreview({ hover }: { hover: Hover }) {
     </div>
   );
 }
+
+/**
+ * the pointer handlers that bring up the screenshot for a link, for pages
+ * that only need the basics (the front page wires its own, in link())
+ */
+export const peek = (
+  setHover: React.Dispatch<React.SetStateAction<Hover>>,
+  src: string,
+) => ({
+  onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    follow(e);
+    setHover({
+      src,
+      rect: e.currentTarget.getBoundingClientRect(),
+      open: true,
+    });
+  },
+  onPointerMove: follow,
+  onPointerLeave: () => setHover((h) => h && { ...h, open: false }),
+});

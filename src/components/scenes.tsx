@@ -1,25 +1,63 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Drawable } from "roughjs/bin/core";
+import { bosphorus, bosphorusSnow } from "@/components/istanbul/bridge";
+import {
+  Cat,
+  POSE,
+  POSES,
+  puff,
+  RUN,
+  SNOW_AT,
+  STRIDE,
+} from "@/components/istanbul/cat";
+import {
+  ferryGulls,
+  gull,
+  gullPose,
+  kayik,
+  kizKulesi,
+  kizSnow,
+  ortakoy,
+  ortakoySnow,
+  quay,
+  smoke,
+  vapur,
+  vapurSnow,
+} from "@/components/istanbul/city";
+import { HillCity } from "@/components/istanbul/skyline";
 import { gen, Paths } from "@/components/sketch";
+import { snowman } from "@/components/winter/draw";
+import { type Look, WINTER } from "@/components/winter/look";
+import { type Season, useSeason } from "@/components/winter/season";
+import {
+  FlakeDefs,
+  LAND_EVENT,
+  LEAP_EVENT,
+  Snowfall,
+  useWinter,
+} from "@/components/winter/snowfall";
 
 /*
- * somewhere for the horse to run, along the bottom of the window. sallie
- * gardner (eadweard muybridge's "the horse in motion", palo alto, 19 june
- * 1878, long in the public domain) gallops on the spot while the scene goes
- * by behind her, far things slowly and the ground at exactly the pace of her
- * legs, which is how she can run for ever without getting anywhere.
+ * somewhere for the cat to run, along the bottom of the window: a ginger
+ * istanbul street cat (see components/istanbul/cat.tsx) running on the spot
+ * along the quay while the scene goes by behind her, far things slowly and
+ * the ground at exactly the pace of her legs, which is how she can run for
+ * ever without getting anywhere.
  *
- * the scene is the golden gate in autumn: a few strips, each repeating end
- * to end, leaves coming down, and pumpkins in the road for her to jump
- * (the space bar, or a tap on a touch screen).
+ * the scene is the bosphorus in autumn: a few strips, each repeating end to
+ * end, leaves coming down, and pumpkins on the quay for her to jump (the
+ * space bar, or a tap on a touch screen). from december to february it is
+ * winter instead: snow coming down and piling up on the bridge, snow on her
+ * back, and snowmen in the way (see components/winter).
  *
  * drawn in the browser only: how much of it there is depends on the window.
  */
 
-const GALLOP = 11; // frames in her stride; the one after them is standing
-const STRIDE = 2.7; // ground covered in one stride, in horse lengths
-const PACE = 1; // strides a second
-const INKS = 3; // how many different printings of the ink she cycles through
+// STRIDE (in cat.tsx) is the ground covered in one stride, in widths of her
+// box; with PACE strides a second the road goes by as fast as it did for the
+// horse (2.7 lengths a second), only in quicker, shorter bounds
+const PACE = 2.7 / STRIDE;
+const LAND_HOLD = 90; // ms she stays in the landing crouch before running on
 
 const BLUE = "#1f4fff";
 const ORANGE = "#c8432b";
@@ -80,6 +118,7 @@ type Strip = {
   wide: number; // the drawing repeats every this far
   drift: number; // how fast it goes by, as a share of the ground's speed
   art: React.ReactNode;
+  stage?: number; // winter: one of the layers of a pile of snow growing
 };
 
 type Built = {
@@ -88,116 +127,33 @@ type Built = {
   strips: Strip[];
 };
 
-const BUILD: { bridge: () => Built } = {
-  bridge() {
+const BUILD: {
+  bridge: (season: Season, look: Look) => Built;
+} = {
+  bridge(season, look) {
+    const winter = season === "winter";
     const tall = 142;
     const ground = 37; // the roadway is a long way above the water
     const floor = tall - ground;
     const sea = tall - 5;
     const span = 860; // tower to tower
     const mid = span / 2;
-    const top = 10;
-    const low = floor - 6;
-    // a hanging cable: flat in the middle of the span, steepest at the tower
-    const cable = (x: number) =>
-      low - (low - top) * (Math.min(x, span - x) / mid) ** 2;
-    const paint = (seed: number, weight = 1.2) => pen(ORANGE, seed, weight);
-
-    // the roadway, and the truss under it that keeps it stiff
-    let zig = `M 0 ${floor + 7}`;
-    for (let x = 0; x < span; x += 10) {
-      zig += ` L ${x + 5} ${floor + 1.5} L ${x + 10} ${floor + 7}`;
-    }
-    const built: Drawable[] = [
-      gen.line(-12, floor + 1, span + 12, floor + 1, paint(1, 1.7)),
-      gen.line(-12, floor + 7, span + 12, floor + 7, paint(2, 1.1)),
-      gen.path(zig, { ...paint(3, 0.7), roughness: 0.4 }),
+    // the bosphorus bridge (see components/istanbul)
+    const bridge = bosphorus({ floor, sea, span, mid });
+    // the landmarks go by on a strip of their own, tied to the towers but
+    // four spans long, so only one of each is ever on screen
+    const land = span * 4;
+    const cami = mid + 46; // the ortaköy mosque, in front of a tower
+    const kiz = mid + 1566; // kız kulesi, out in the water half a lap from the mosque
+    const bay = 3000; // the ferries' water, long enough not to look cloned
+    const far = 3200; // the hills, long enough for a whole town
+    const gulls = [
+      gull(120, 32, 4, 601),
+      gullPose(138, 25, 3, "glide", 602),
+      gull(1250, 20, 4, 604),
+      gullPose(1275, 29, 3, "down", 605),
+      gull(2600, 24, 3.2, 607),
     ];
-
-    // a tower: two legs that step in as they climb, the way the real ones do
-    const steps: [number, number, number][] = [
-      [floor + 1, floor - 36, 7.4],
-      [floor - 36, floor - 63, 6.4],
-      [floor - 63, floor - 83, 5.4],
-      [floor - 83, top, 4.6],
-    ];
-    for (const side of [-10, 10]) {
-      const cx = mid + side;
-      for (const [i, [from, to, w]] of steps.entries()) {
-        built.push(
-          gen.rectangle(
-            n(cx - w / 2),
-            to,
-            w,
-            from - to,
-            hatch(ORANGE, 20 + i + side, 1.15),
-          ),
-        );
-      }
-      built.push(
-        // below the road, down to the pier
-        gen.rectangle(
-          cx - 4.2,
-          floor + 7,
-          8.4,
-          sea - 9 - (floor + 7),
-          hatch(ORANGE, 30 + side, 1.15),
-        ),
-        // and the cap the cable sits on
-        gen.rectangle(cx - 2.8, top - 4, 5.6, 4, paint(34 + side, 1.1)),
-      );
-    }
-    // the four portals between the legs above the road
-    // solid bands, deepest at the bottom, each with a rib across it
-    for (const [i, [y, h]] of [
-      [floor - 41, 10],
-      [floor - 67, 8],
-      [floor - 86, 6.5],
-      [top + 0.5, 5.5],
-    ].entries()) {
-      built.push(
-        gen.rectangle(mid - 7, y, 14, h, hatch(ORANGE, 40 + i, 1.3)),
-        gen.line(mid - 7, n(y + h / 2), mid + 7, n(y + h / 2), {
-          ...paint(44 + i, 0.6),
-          roughness: 0.4,
-        }),
-      );
-    }
-    // the road passes through the tower under a last band
-    built.push(gen.rectangle(mid - 7, floor - 5, 14, 5, paint(48, 1)));
-    // crossed braces between them below it
-    const under = (sea - 9 - (floor + 7)) / 2;
-    for (let i = 0; i < 2; i++) {
-      const y = floor + 7 + i * under;
-      built.push(
-        gen.line(mid - 6.5, y, mid + 6.5, n(y + under), paint(50 + i, 0.9)),
-        gen.line(mid + 6.5, y, mid - 6.5, n(y + under), paint(52 + i, 0.9)),
-      );
-    }
-    // the cable swings down from the tower to the middle of each span
-    for (const [from, to] of [
-      [0, mid],
-      [mid, span],
-    ]) {
-      const along: [number, number][] = [];
-      for (let x = from; x <= to + 0.1; x += mid / 20)
-        along.push([n(x), n(cable(x))]);
-      built.push(gen.curve(along, { ...paint(from + 5, 1.7), roughness: 0.5 }));
-    }
-    // and the ropes that hang the road from it
-    for (let x = 10; x < span; x += 10) {
-      if (Math.abs(x - mid) < 15 || floor + 1 - cable(x) < 3) continue;
-      built.push(
-        gen.line(x, n(cable(x)), x, floor + 1, {
-          ...paint(x, 0.5),
-          roughness: 0.35,
-        }),
-      );
-    }
-    // the pier it stands on in the water
-    built.push(
-      gen.rectangle(mid - 23, sea - 9, 46, 10, hatch(PENCIL, 60, 2.4)),
-    );
 
     const roll = dice(41);
     const water: Drawable[] = [];
@@ -216,91 +172,109 @@ const BUILD: { bridge: () => Built } = {
         ),
       );
     }
-    // a sailing boat out on the bay
-    const boat = (x: number, seed: number) => [
-      gen.path(
-        `M ${x - 9} ${sea - 6} L ${x + 9} ${sea - 6} L ${x + 6} ${sea - 2} L ${x - 6} ${sea - 2} Z`,
-        hatch(BLUE, seed, 1.6),
-      ),
-      gen.line(x, sea - 6, x, sea - 27, pen(PENCIL, seed + 1, 1)),
-      gen.polygon(
-        [
-          [x + 1.5, sea - 26],
-          [x + 11, sea - 9],
-          [x + 1.5, sea - 9],
-        ],
-        pen(PENCIL, seed + 2, 1),
-      ),
-      gen.polygon(
-        [
-          [x - 1.5, sea - 22],
-          [x - 8, sea - 9],
-          [x - 1.5, sea - 9],
-        ],
-        pen(PENCIL, seed + 3, 1),
-      ),
-    ];
-    // alcatraz, far out: the rock, the cell house, the lighthouse, the tank
-    const rock = (x: number) => [
-      gen.curve(
-        [
-          [x - 44, sea - 8],
-          [x - 30, sea - 15],
-          [x - 8, sea - 18],
-          [x + 16, sea - 17],
-          [x + 34, sea - 13],
-          [x + 46, sea - 8],
-        ],
-        pen(PENCIL, 90, 1.1),
-      ),
-      gen.rectangle(x - 16, sea - 24, 30, 6.5, pen(PENCIL, 91, 1)),
-      gen.line(x + 19, sea - 17, x + 19, sea - 33, pen(PENCIL, 92, 1.1)),
-      gen.circle(x + 19, sea - 34, 2.6, hatch(YELLOW, 93, 1)),
-      gen.line(x - 27, sea - 15, x - 27, sea - 25, pen(PENCIL, 94, 0.9)),
-      gen.rectangle(x - 30, sea - 29, 6, 4, pen(PENCIL, 95, 0.9)),
-    ];
-    // the headlands, and the autumn trees along the top of them
+    // the hills across the water, for the town on them
     const hills = (x: number) =>
       50 +
       13 * Math.sin((WAVE * x) / 800 + 1) +
       7 * Math.sin((WAVE * x) / (1600 / 3) + 2.2);
-    const trees: Drawable[] = [];
-    const grow = dice(77);
-    for (let x = 12; x < 1590; x += 13 + grow() * 30) {
-      const r = 4.5 + grow() * 4.5;
-      const y = tall - hills(x);
-      const colour = AUTUMN[Math.floor(grow() * AUTUMN.length)];
-      trees.push(
-        gen.line(n(x), n(y + 1), n(x), n(y - r * 0.9), pen(PENCIL, 5, 0.8)),
-        gen.circle(n(x), n(y - r * 1.5), n(r * 2), {
-          ...hatch(colour, Math.round(x), 1.5),
-          strokeWidth: 0.8,
-        }),
-      );
-    }
+    // winter: the snow lying on the bridge is a strip of its own going by
+    // with it, one per layer when it piles up (each fades in on its own)
+    const layers = (
+      wide: number,
+      draw: (depth: number, i: number) => Drawable[],
+    ): Strip[] =>
+      winter
+        ? look.depths.map((depth, i) => ({
+            wide,
+            drift: 1,
+            stage: i + 1,
+            art: <Paths shapes={draw(depth, i)} />,
+          }))
+        : [];
+    const landmarks: Strip[] = [
+      {
+        wide: land,
+        drift: 1,
+        art: (
+          <>
+            <Paths
+              shapes={[
+                ...quay(mid + 16, mid + 126, sea - 3, sea),
+                ...ortakoy(cami, sea - 3),
+              ]}
+            />
+            {/* alone on its islet, out in the water */}
+            <Paths
+              shapes={[
+                ...kizKulesi(kiz, sea),
+                ...(winter ? kizSnow(kiz, sea, look) : []),
+              ]}
+            />
+          </>
+        ),
+      },
+      ...layers(land, (depth, i) =>
+        ortakoySnow(
+          cami,
+          sea - 3,
+          mid + 16,
+          mid + 126,
+          depth,
+          look,
+          1300 + i * 20,
+        ),
+      ),
+    ];
     return {
       tall,
       ground,
       strips: [
         {
-          // the headlands across the water
-          wide: 1600,
+          // the hills across the water
+          wide: far,
           drift: 0.03,
           art: (
-            <Paths shapes={[ridge(1600, tall, hills, PENCIL, 3), ...trees]} />
+            <>
+              <Paths shapes={[ridge(far, tall, hills, PENCIL, 3)]} />
+              <HillCity
+                wide={far}
+                tall={tall}
+                hills={hills}
+                winter={winter}
+                look={look}
+              />
+            </>
           ),
         },
         {
-          wide: 1300,
+          wide: bay,
           drift: 0.1,
           art: (
             <Paths
-              shapes={[...boat(300, 70), ...rock(640), ...boat(1040, 80)]}
+              shapes={[
+                ...smoke(700, sea, 70),
+                ...vapur(700, sea, 70),
+                ...(winter ? vapurSnow(700, sea, look) : []),
+                ...ferryGulls(700, sea, 610),
+                ...smoke(1900, sea, 80),
+                ...vapur(1900, sea, 80),
+                ...(winter ? vapurSnow(1900, sea, look) : []),
+                ...ferryGulls(1900, sea, 620),
+                ...kayik(320, sea, "kayik", 630),
+                ...kayik(1330, sea, "sandal", 640),
+                ...kayik(2560, sea, "kayik", 650),
+                ...gulls,
+              ]}
             />
           ),
         },
         { wide: 600, drift: 0.3, art: <Paths shapes={water} /> },
-        { wide: span, drift: 1, art: <Paths shapes={built} /> },
+        { wide: span, drift: 1, art: <Paths shapes={bridge.art} /> },
+        ...layers(span, (depth, i) =>
+          bosphorusSnow(bridge.shape, depth, look, 800 + i * 100),
+        ),
+        // in front of the bridge, and of the snow on it
+        ...landmarks,
       ],
     };
   },
@@ -359,9 +333,13 @@ const PUMPKIN: Drawable[] = [
 
 export function Scene({ show }: { show: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const riderRef = useRef<HTMLSpanElement>(null);
+  const runnerRef = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
-  const built = useMemo(() => BUILD.bridge(), []);
+  const season = useSeason();
+  const winter = season === "winter";
+  const built = useMemo(() => BUILD.bridge(season, WINTER), [season]);
+  const hurdle = useMemo(() => (winter ? snowman(WINTER) : PUMPKIN), [winter]);
+  useWinter(ref, winter);
 
   useEffect(() => {
     const scene = ref.current;
@@ -371,29 +349,36 @@ export function Scene({ show }: { show: boolean }) {
     return () => watch.disconnect();
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: built: a new season or look draws other strips, which the loop must pick up
   useEffect(() => {
     const scene = ref.current;
-    const rider = riderRef.current;
-    const horse = rider?.querySelector<HTMLElement>(".horse");
-    if (!show || !width || !scene || !rider || !horse) return;
+    const runner = runnerRef.current;
+    const cat = runner?.querySelector<SVGSVGElement>(".cat");
+    const pose = cat?.querySelector<SVGUseElement>(".cat-pose");
+    if (!show || !width || !scene || !runner || !cat || !pose) return;
+    const snow = cat.querySelector<SVGGElement>(".cat-snow-at");
 
+    // one picture at a time: the <use> points at another of her drawings,
+    // and the snow on her back moves to where her back is in it
     let shown = -1;
-    const frame = (i: number) => {
+    const frame = (k: number) => {
+      // always one of her pictures, whatever the sums say
+      const i = Math.min(POSES - 1, Math.max(0, Math.floor(k) || 0));
       if (i === shown) return;
       shown = i;
-      horse.style.backgroundPositionX = `${(i / GALLOP) * 100}%`;
-      // each picture gets its own printing of the ink, so the grain belongs
-      // to her and isn't a still screen she's moving behind
-      horse.style.filter = `url(#tx-horse-${i % INKS})`;
+      pose.setAttribute("href", `#cat-${i}`);
+      snow?.setAttribute("transform", SNOW_AT[i]);
     };
-    const wide = horse.offsetWidth;
+    runner.style.scale = "";
+    runner.style.rotate = "";
+    const wide = cat.getBoundingClientRect().width;
     const mark = Math.max(14, width * 0.3 - wide / 2); // where she runs
-    rider.dataset.here = "";
+    runner.dataset.here = "";
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // no galloping: she stands and looks at the view
-      frame(GALLOP);
-      rider.style.translate = `${mark.toFixed(1)}px`;
+      // no running: she sits on the quay and looks at the view
+      frame(POSE.sit);
+      runner.style.translate = `${mark.toFixed(1)}px`;
       return;
     }
 
@@ -430,10 +415,14 @@ export function Scene({ show }: { show: boolean }) {
       if (leapt >= 0 || performance.now() - began < wait + 600) return;
       leapt = performance.now();
       scene.dataset.jumped = "";
+      scene.dispatchEvent(new Event(LEAP_EVENT));
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
-      if ((e.target as HTMLElement).closest?.("input, textarea")) return;
+      // space on a focused control is that control's (the name copies the
+      // email with it), not hers
+      const on = e.target as HTMLElement;
+      if (on.closest?.("input, textarea, button, [role=button]")) return;
       e.preventDefault();
       leap();
     };
@@ -451,7 +440,7 @@ export function Scene({ show }: { show: boolean }) {
     // things in the road, each at a place along the ground
     const roll = dice(5);
     const gap = () => speed * 1000 * (1.7 + roll() * 1.9);
-    const count = rider.querySelector<HTMLElement>(".rider-count");
+    const count = runner.querySelector<HTMLElement>(".runner-count");
     let cleared = 0;
     // the first one reaches her about two seconds after she has arrived,
     // while the label saying how to jump is still up
@@ -473,8 +462,8 @@ export function Scene({ show }: { show: boolean }) {
       // coming in, she also covers the ground between the edge and her mark
       const in01 = Math.min(1, Math.max(0, (t - wait) / arrive));
       const come = (mark + wide) * (1 - (1 - in01) ** 3);
-      // a jump in three parts: she sinks to push off, goes over with her
-      // legs folding and then reaching, and gives a little as she lands
+      // a jump in three parts: she sinks to push off, goes over stretched
+      // out and then reaching down, and lands in a crouch
       let up = 0;
       let air = -1;
       let tilt = 0;
@@ -484,47 +473,34 @@ export function Scene({ show }: { show: boolean }) {
         if (e < CROUCH) {
           squash = Math.sin((e / CROUCH) * (Math.PI / 2));
           tilt = -5 * squash;
-          air = 4;
+          air = POSE.crouch;
         } else if (e < CROUCH + AIR) {
           const p = (e - CROUCH) / AIR;
           up = high * 4 * p * (1 - p);
           tilt = -5 * (1 - p) ** 6 - 15 * Math.sin(WAVE * p);
           squash = -0.7 * Math.max(0, 1 - p / 0.3);
-          air =
-            p < 0.08
-              ? 5
-              : p < 0.17
-                ? 4
-                : p < 0.5
-                  ? 3
-                  : p < 0.6
-                    ? 6
-                    : p < 0.74
-                      ? 7
-                      : p < 0.88
-                        ? 8
-                        : 9;
+          air = p < 0.6 ? POSE.leap : POSE.reach;
           landed = false;
         } else if (e < CROUCH + AIR + SETTLE) {
           if (!landed) {
             landed = true;
-            // she comes down on the last picture of the stride, so her legs
-            // set off again from the one after it
+            // out of the crouch she runs on from the front paws down, a
+            // quarter of the way into her stride
             const now01 = ((gone + come) / (wide * STRIDE)) % 1;
-            phase = (10.5 / GALLOP - now01 + 1) % 1;
+            phase = (0.25 - (LAND_HOLD / 1000) * PACE - now01 + 2) % 1;
+            scene.dispatchEvent(new Event(LAND_EVENT));
           }
+          if (e - CROUCH - AIR < LAND_HOLD) air = POSE.land;
           squash = 0.8 * Math.sin(((e - CROUCH - AIR) / SETTLE) * Math.PI);
         } else leapt = -1;
       }
-      rider.style.rotate = `${tilt.toFixed(1)}deg`;
-      rider.style.scale = `${(1 + 0.05 * squash).toFixed(3)} ${(1 - 0.1 * squash).toFixed(3)}`;
-      rider.style.translate = `${(come - wide).toFixed(1)}px ${(-up).toFixed(1)}px`;
+      runner.style.rotate = `${tilt.toFixed(1)}deg`;
+      runner.style.scale = `${(1 + 0.05 * squash).toFixed(3)} ${(1 - 0.1 * squash).toFixed(3)}`;
+      runner.style.translate = `${(come - wide).toFixed(1)}px ${(-up).toFixed(1)}px`;
       frame(
         air >= 0
           ? air
-          : Math.floor(
-              (((gone + come) / (wide * STRIDE) + phase) % 1) * GALLOP,
-            ),
+          : Math.floor((((gone + come) / (wide * STRIDE) + phase) % 1) * RUN),
       );
 
       for (const h of hurdles) {
@@ -555,12 +531,17 @@ export function Scene({ show }: { show: boolean }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onTap);
-      delete rider.dataset.here;
+      delete runner.dataset.here;
     };
-  }, [show, width]);
+  }, [show, width, built]);
 
   const strip = (s: Strip, key: number) => (
-    <div key={key} className="scene-strip" data-drift={s.drift}>
+    <div
+      key={key}
+      className="scene-strip"
+      data-drift={s.drift}
+      data-stage={s.stage}
+    >
       {Array.from(
         { length: width ? Math.ceil(width / (s.wide * 0.55)) + 1 : 0 },
         (_, i) => (
@@ -583,22 +564,34 @@ export function Scene({ show }: { show: boolean }) {
     </div>
   );
 
+  // the bridge: the far snow comes down behind it
+  const behind = built.strips.findIndex((s) => s.drift === 1);
+
   return (
     <div
       ref={ref}
       className="scene"
       data-scene="bridge"
+      data-season={season}
       data-show={show ? "" : undefined}
       aria-hidden="true"
       style={
         {
           "--tall": built.tall,
           "--ground": built.ground,
+          "--snow-ink": WINTER.ink,
         } as React.CSSProperties
       }
     >
-      {built.strips.map(strip)}
-      <Leaves count={16} />
+      {winter && <FlakeDefs />}
+      {built.strips.map((s, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: strips in a fixed order
+        <Fragment key={i}>
+          {winter && i === behind && <Snowfall look={WINTER} depth="far" />}
+          {strip(s, i)}
+        </Fragment>
+      ))}
+      {winter ? <Snowfall look={WINTER} depth="mid" /> : <Leaves count={16} />}
       {Array.from({ length: HURDLES }, (_, i) => (
         <svg
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed few
@@ -607,14 +600,28 @@ export function Scene({ show }: { show: boolean }) {
           viewBox="0 0 16 14"
           aria-hidden="true"
         >
-          <Paths shapes={PUMPKIN} />
+          <Paths shapes={hurdle} />
         </svg>
       ))}
-      <span ref={riderRef} className="rider">
-        <span className="horse" />
-        <span className="rider-hint" />
-        <span className="rider-count" />
+      <span ref={runnerRef} className="runner">
+        <Cat id="cat" look={winter ? WINTER : undefined} />
+        {winter && (
+          <svg className="land-puff" viewBox="0 0 24 8" aria-hidden="true">
+            <Paths shapes={puff(WINTER)} />
+          </svg>
+        )}
+        <span className="runner-hint" />
+        <span className="runner-count" />
       </span>
+      {winter && (
+        <span className="snow-clumps" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed few
+            <span key={i} className="snow-clump" />
+          ))}
+        </span>
+      )}
+      {winter && <Snowfall look={WINTER} depth="near" />}
     </div>
   );
 }

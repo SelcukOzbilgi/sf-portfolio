@@ -1,13 +1,8 @@
+import { PROJECTS, SOCIALS } from "@/utils/constants";
 import {
-  PAPERS,
-  PATENTS,
-  PRESS,
-  PROJECTS,
-  type PressItem,
-  WORK_ITEMS,
-} from "@/utils/constants";
-import {
-  AUTHOR_EMAIL,
+  FAMILY_NAME,
+  GIVEN_NAME,
+  JOB_TITLE,
   LAST_MODIFIED,
   SITE_DESCRIPTION,
   SITE_TITLE,
@@ -16,85 +11,26 @@ import {
 
 /**
  * schema.org JSON-LD for search engines only: nothing here renders on the
- * page. it describes Nithin as one connected entity (a @graph of nodes that
- * point at each other by @id) so Google can tie the website, the profiles,
- * the book, the press and the organisations to a single person — the input
- * a knowledge panel is built from.
+ * page. it describes the site's owner as one connected entity (a @graph of
+ * nodes that point at each other by @id) so search engines can tie the
+ * website, the profiles and the projects to a single person.
  *
- * everything is derived from constants.ts where it can be, so the visible
- * page and this data can't drift apart (an entry marked hidden there stays
- * out of here too). only add facts that are publicly sourced.
+ * everything is derived from site.ts, so the visible page and this data
+ * can't drift apart. only add facts that are publicly sourced.
  */
 
 const PERSON_ID = `${SITE_URL}/#person`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const PROFILE_ID = `${SITE_URL}/#profile`;
-const BOOK_ID = `${SITE_URL}/#jet-set-teen`;
 const PERSON_REF = { "@id": PERSON_ID };
 
-// every profile and site that is Nithin's, so search engines can tie them to
-// the one person
-const SAME_AS = [
-  "https://www.linkedin.com/in/aruswamy",
-  "https://github.com/nithinaru",
-  "https://scholar.google.com/citations?user=jqQkW0AAAAAJ&hl=en&oi=ao",
-  "https://x.com/nithinaru",
-  "https://www.cosmos.so/nithinaru",
-  "https://travel.nithinaruswamy.com/",
-  "https://devpost.com/nithin-alaska",
-  "https://www.youtube.com/@nithinaru",
-  "https://www.goodreads.com/nithinaru",
-  "https://www.amazon.com/stores/Nithin-Aruswamy/author/B0DG2GLQWL",
-  "https://openlibrary.org/authors/OL16612734A",
-  "https://orcid.org/0009-0001-3792-6961",
-  "https://apps.apple.com/us/app/oneday-by-nithin-aruswamy/id6755661127",
-];
-
 const KNOWS_ABOUT = [
-  "Operations research",
-  "Mathematics",
-  "Computer vision",
-  "Agricultural automation",
-  "Agritech",
-  "Marketing analytics",
-  "Travel writing",
-  "Software engineering",
+  "Artificial intelligence",
+  "AI automation",
+  "AI agents",
+  "Product development",
+  "Web development",
 ];
-
-const organisation = (name: string, url: string) => ({
-  "@type": "Organization",
-  name,
-  url,
-});
-
-const workOrganisation = (company: string) => {
-  const item = WORK_ITEMS.find((work) => work.company === company);
-  return item ? organisation(item.company, item.url) : null;
-};
-
-const present = <T>(value: T | null): value is T => value !== null;
-
-const currentEmployers = [
-  workOrganisation("Idler"),
-  workOrganisation("UC Davis GSM"),
-].filter(present);
-
-// past roles and schools: alumniOf is the closest fit for both
-const pastOrganisations = [
-  "UC Berkeley Haas",
-  "UC Irvine EECS",
-  "Gamr",
-  "Robolabs",
-]
-  .map(workOrganisation)
-  .filter(present);
-
-const project = (slug: string) => PROJECTS.find((item) => item.slug === slug);
-
-const priceflag = project("priceflag");
-const terran = project("terran");
-const oneDay = project("oneday-app");
-const jetSetTeen = project("jet-set-teen");
 
 const website = {
   "@type": "WebSite",
@@ -118,169 +54,52 @@ const profilePage = {
   mainEntity: PERSON_REF,
 };
 
-const book = {
-  "@type": "Book",
-  "@id": BOOK_ID,
-  name: "Jet-Set Teen: Plan an International Trip in an Hour! 30+ International Travels & Budgeting Tips",
-  alternateName: "Jet-Set Teen",
-  author: PERSON_REF,
-  url: jetSetTeen?.url,
-  // the Kindle listing and the Open Library edition
-  sameAs: [
-    "https://www.amazon.com/dp/B0DF68HLGD",
-    "https://play.google.com/store/books/details?id=vLQTEgAAQBAJ",
-    "https://books.google.com/books?id=vLQTEgAAQBAJ",
-    "https://openlibrary.org/books/OL62603255M",
-  ],
-  isbn: "979-8336225266",
-  datePublished: "2024-08-23",
-  numberOfPages: 350,
-  inLanguage: "en",
-  genre: "Travel guide",
-  publisher: { "@type": "Organization", name: "Independently published" },
-};
-
-const pressId = (item: PressItem) => `${SITE_URL}/#press-${item.slug}`;
-
-// an article is about Nithin. a podcast episode is about the book — not an
-// appearance by him — so it points at the book and stays off his own press
-const pressNode = (item: PressItem) => {
-  switch (item.kind) {
-    case "article":
-      return {
-        "@type": "NewsArticle",
-        "@id": pressId(item),
-        headline: item.title,
-        url: item.url,
-        datePublished: item.date,
-        author: item.author
-          ? { "@type": "Person", name: item.author }
-          : undefined,
-        publisher: organisation(item.outlet, item.outletUrl ?? item.url),
-        about: PERSON_REF,
-      };
-    case "podcast":
-      return {
-        "@type": "PodcastEpisode",
-        "@id": pressId(item),
-        name: item.title,
-        url: item.url,
-        datePublished: item.date,
-        about: { "@id": BOOK_ID },
-      };
-    default: {
-      const unhandled: never = item.kind;
-      throw new Error(`unhandled press kind: ${unhandled}`);
-    }
-  }
-};
-
-const pressNodes = PRESS.map(pressNode);
-const pressAboutPerson = PRESS.filter((item) => item.kind === "article").map(
-  (item) => ({ "@id": pressId(item) }),
-);
-
 const person = {
   "@type": "Person",
   "@id": PERSON_ID,
   name: SITE_TITLE,
-  givenName: "Nithin",
-  familyName: "Aruswamy",
+  givenName: GIVEN_NAME,
+  familyName: FAMILY_NAME,
   url: SITE_URL,
-  email: AUTHOR_EMAIL,
-  image: `${SITE_URL}/og.png`,
-  jobTitle: "Operations Researcher & Student",
+  jobTitle: JOB_TITLE,
   description: SITE_DESCRIPTION,
-  worksFor: currentEmployers,
-  alumniOf: [
-    {
-      "@type": "HighSchool",
-      name: "Dublin High School",
-      address: { "@type": "PostalAddress", addressLocality: "Dublin" },
+  homeLocation: {
+    "@type": "Place",
+    name: "Istanbul, Türkiye",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Istanbul",
+      addressCountry: "TR",
     },
-    ...pastOrganisations,
-  ],
-  affiliation: [
-    {
-      "@type": "CollegeOrUniversity",
-      name: "University of California, Berkeley",
-      url: "https://www.berkeley.edu",
-    },
-  ],
+  },
   knowsAbout: KNOWS_ABOUT,
-  // a stable researcher ID, the same one Wikidata and paper databases use
-  identifier: {
-    "@type": "PropertyValue",
-    propertyID: "ORCID",
-    value: "0009-0001-3792-6961",
-    url: "https://orcid.org/0009-0001-3792-6961",
-  },
-  sameAs: SAME_AS,
-  subjectOf: pressAboutPerson,
+  sameAs: SOCIALS.map((social) => social.href),
 };
 
-// as reported in the AgriTech Insights and Independent pieces (see PRESS)
-const TERRAN_AWARDS = [
-  "Second place, 2024 Zuora Climate Action Challenge (Network for Teaching Entrepreneurship)",
-  "Top 100 team, 2024-25 Blue Ocean Student Entrepreneur Competition",
-  "Finalist, 2025 GENIUS Olympiad",
-];
-
-const founded = [
-  priceflag && {
-    ...organisation(priceflag.name, priceflag.url),
-    description: priceflag.about,
-    founder: PERSON_REF,
-  },
-  terran && {
-    ...organisation(terran.name, terran.url),
-    description: terran.about,
-    founder: PERSON_REF,
-    foundingDate: "2025-01",
-    award: TERRAN_AWARDS,
-  },
-].filter(Boolean);
-
-const app = oneDay && {
-  "@type": "MobileApplication",
-  name: oneDay.name,
-  url: oneDay.url,
-  description: oneDay.about,
-  operatingSystem: "iOS",
-  applicationCategory: "ProductivityApplication",
-  author: PERSON_REF,
-};
-
-const papers = PAPERS.map((paper) => ({
-  "@type": "ScholarlyArticle",
-  name: paper.title,
-  datePublished: paper.year,
-  isPartOf: { "@type": "Periodical", name: paper.venue },
-  author: PERSON_REF,
-}));
-
-// a provisional filing with a dozen inventors, so contributor not author
-const patents = PATENTS.map((patent) => ({
-  "@type": "CreativeWork",
-  name: patent.title,
-  identifier: `Provisional patent application ${patent.number}`,
-  dateCreated: patent.year,
-  contributor: PERSON_REF,
-}));
+// the companies are organisations he founded; the hackathon entries are
+// pieces of software he made
+const projects = PROJECTS.map((project) =>
+  project.hackathon
+    ? {
+        "@type": "SoftwareApplication",
+        name: project.name,
+        url: project.url,
+        description: project.about,
+        applicationCategory: "WebApplication",
+        author: PERSON_REF,
+      }
+    : {
+        "@type": "Organization",
+        name: project.name,
+        url: project.url,
+        description: project.about,
+        founder: PERSON_REF,
+      },
+);
 
 const GRAPH = {
   "@context": "https://schema.org",
-  "@graph": [
-    website,
-    profilePage,
-    person,
-    book,
-    ...pressNodes,
-    ...founded,
-    ...(app ? [app] : []),
-    ...papers,
-    ...patents,
-  ],
+  "@graph": [website, profilePage, person, ...projects],
 };
 
 // "<" is escaped so no string in the data can close the script tag early
