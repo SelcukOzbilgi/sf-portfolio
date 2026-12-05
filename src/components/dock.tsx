@@ -1,3 +1,4 @@
+import NextLink from "next/link";
 import { useRef } from "react";
 import { type SocialKind, SocialSign } from "@/components/sketch";
 
@@ -5,6 +6,8 @@ import { type SocialKind, SocialSign } from "@/components/sketch";
  * the socials, tucked behind one phrase. hovering the phrase fans them out
  * above it; moving along the row gently swells whichever one is under the
  * pointer, with its neighbours rising a little too, like the dock on a mac.
+ * the same fan hangs off "work" on the front page, with the parts of the
+ * work page in it: an item whose address starts with / stays on the site.
  */
 
 // each has either a sign drawn in code, or a picture: hand drawings in
@@ -36,7 +39,14 @@ const SWELL = 0.42; // how much the one under the pointer gains on top
 const REACH = 70; // px over which the swell falls away
 const EASE = 0.16; // share of the remaining distance covered each frame
 
-export function Dock({ items }: { items: readonly DockItem[] }) {
+export function Dock({
+  items,
+  id,
+}: {
+  items: readonly DockItem[];
+  /** so the phrase that opens it can point at it (aria-controls) */
+  id?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   // how far apart their middles are at rest, measured once on the way in
   const pitch = useRef(0);
@@ -115,36 +125,49 @@ export function Dock({ items }: { items: readonly DockItem[] }) {
   return (
     <span
       ref={ref}
+      id={id}
       className="dock"
       onPointerEnter={enter}
       onPointerMove={move}
       onPointerLeave={rest}
     >
-      {items.map((item, k) => (
-        <a
-          key={item.label}
-          className="dock-item"
-          href={item.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={item.label}
-          style={
-            {
-              // each starts stacked on the middle and slides out to its place
-              "--from": `${((mid - k) * 2).toFixed(2)}em`,
-              "--wait": `${Math.round(Math.abs(k - mid) * 35)}ms`,
-            } as React.CSSProperties
-          }
-        >
-          {item.drawing ? (
-            // biome-ignore lint/performance/noImgElement: small local png
-            <img className="social" src={item.drawing} alt="" />
-          ) : item.sign ? (
-            <SocialSign kind={item.sign} seed={61 + k * 13} />
-          ) : null}
-          <span className="dock-label">{item.label}</span>
-        </a>
-      ))}
+      {items.map((item, k) => {
+        const props = {
+          className: "dock-item",
+          "aria-label": item.label,
+          style: {
+            // each starts stacked on the middle and slides out to its place
+            "--from": `${((mid - k) * 2).toFixed(2)}em`,
+            "--wait": `${Math.round(Math.abs(k - mid) * 35)}ms`,
+          } as React.CSSProperties,
+        };
+        const inner = (
+          <>
+            {item.drawing ? (
+              // biome-ignore lint/performance/noImgElement: small local png
+              <img className="social" src={item.drawing} alt="" />
+            ) : item.sign ? (
+              <SocialSign kind={item.sign} seed={61 + k * 13} />
+            ) : null}
+            <span className="dock-label">{item.label}</span>
+          </>
+        );
+        return item.href.startsWith("/") ? (
+          <NextLink key={item.label} href={item.href} {...props}>
+            {inner}
+          </NextLink>
+        ) : (
+          <a
+            key={item.label}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            {...props}
+          >
+            {inner}
+          </a>
+        );
+      })}
     </span>
   );
 }

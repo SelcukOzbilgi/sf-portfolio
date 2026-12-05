@@ -175,7 +175,7 @@ function Lost() {
         <header className="head">
           <h1>
             <span className="tx">Hey, you're </span>
-            <span className="name">
+            <span className="name" data-inert="">
               <span className="tx">lost.</span>
               <span
                 className="name-box"

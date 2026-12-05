@@ -419,7 +419,10 @@ export function Scene({ show }: { show: boolean }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
-      if ((e.target as HTMLElement).closest?.("input, textarea")) return;
+      // space on a focused control is that control's (the name copies the
+      // email with it), not hers
+      const on = e.target as HTMLElement;
+      if (on.closest?.("input, textarea, button, [role=button]")) return;
       e.preventDefault();
       leap();
     };

@@ -1,6 +1,7 @@
 import { FONT_FACE_CSS } from "@/components/options";
 import { PROJECTS, SOCIALS } from "@/utils/constants";
 import {
+  PAGE_META,
   SITE_DESCRIPTION,
   SITE_TITLE,
   SITE_URL,
@@ -9,6 +10,8 @@ import {
 import { JSON_LD } from "@/utils/structured-data";
 import "@/globals.css";
 import "@/components/winter/winter.css";
+import "@/components/page.css";
+import "@/components/board/board.css";
 import type { AppProps } from "next/app";
 import Head from "next/head";
 
@@ -28,8 +31,10 @@ export default function App({ Component, pageProps, router }: AppProps) {
   // each page is its own address to a search engine
   const path = router.asPath.split(/[?#]/)[0];
   const pageUrl = path === "/" ? SITE_URL : `${SITE_URL}${path}`;
-  const title = SITE_TITLE;
-  const description = SITE_DESCRIPTION;
+  // the front page speaks for the whole site; the others say what they are
+  const meta = PAGE_META[router.pathname];
+  const title = meta?.title ?? SITE_TITLE;
+  const description = meta?.description ?? SITE_DESCRIPTION;
 
   return (
     <main>
