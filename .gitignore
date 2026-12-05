@@ -12,3 +12,5 @@ next-env.d.ts
 .claude/
 sf-portfolio-inceleme.md
 .playwright-mcp/
+# projects kept off the site until they are announced
+unannounced/
