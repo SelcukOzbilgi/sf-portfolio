@@ -315,7 +315,8 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* the board                                                           */
+/* the board: a sheet of warm paper over the dimmed page, photos tied  */
+/* round a record in the middle (components/board)                    */
 /* ------------------------------------------------------------------ */
 
 .v2 dialog.board {
@@ -330,140 +331,445 @@
   border: 0;
   background: transparent;
   overflow: hidden;
-  color: #1f2226;
-  font-family:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-text), "Iowan Old Style", Georgia, serif;
   font-size: 16px;
   line-height: 1.5;
 }
 
 .v2 dialog.board::backdrop {
-  background: rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(6px);
+  background: rgb(18 22 28 / 0.34);
+  backdrop-filter: blur(8px);
 }
 
-/* the sheet rises out of a blur from the bottom of the window */
 .v2 .board-wrap {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  justify-content: center;
-  height: 94dvh;
-  padding: 0 20px 20px;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
 }
 
 .v2 .board-sheet {
   position: relative;
-  width: 100%;
+  width: min(1400px, 100%);
   height: 100%;
-  max-width: 1600px;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 25px 100px rgb(0 0 0 / 0.35);
+  border-radius: 26px;
+  background: #f7f6f2;
+  box-shadow:
+    0 32px 90px -24px rgb(15 20 30 / 0.32),
+    0 8px 24px -12px rgb(15 20 30 / 0.18),
+    inset 0 0 0 1px rgb(255 255 255 / 0.6);
 }
 
+/* the paper: a soft light from the top and a faint grid of dots */
 .v2 .board-surface {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 20% 15%, #fff 0%, transparent 55%),
-    radial-gradient(circle at 85% 80%, #fff 0%, transparent 50%),
-    linear-gradient(160deg, #f3f4f6, #eceef1);
+    radial-gradient(
+      120% 70% at 50% 0%,
+      rgb(255 255 255 / 0.85),
+      transparent 60%
+    ),
+    radial-gradient(circle, rgb(20 20 20 / 0.07) 1px, transparent 1.3px) 0 0 /
+    24px 24px,
+    #f7f6f2;
 }
 
 .v2 .board-head {
   position: absolute;
-  top: 22px;
-  left: 24px;
-  z-index: 3;
+  top: 26px;
+  left: 30px;
+  z-index: 2;
   pointer-events: none;
 }
 
 .v2 .board-head h2 {
   margin: 0;
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22.5px;
-  letter-spacing: -0.15px;
-  color: #1f2226;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .v2 .board-head p {
-  margin: 0;
+  margin: 4px 0 0;
   white-space: nowrap;
-  font-size: 11px;
-  line-height: 16.5px;
-  letter-spacing: -0.15px;
-  color: #8a8f98;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.4;
+  color: #747a82;
 }
 
 .v2 .board-shut {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 10;
+  top: 20px;
+  right: 20px;
+  z-index: 3;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(20 20 20 / 0.1);
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.9);
-  box-shadow:
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1);
-  backdrop-filter: blur(8px);
+  background: #fff;
+  box-shadow: 0 2px 6px -2px rgb(15 20 30 / 0.16);
+  color: var(--ink);
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.v2 .board-shut:hover {
+  border-color: rgb(20 20 20 / 0.22);
+  background: #fbfaf7;
 }
 
 .v2 .board-shut svg {
   width: 16px;
   height: 16px;
   fill: none;
-  stroke: rgb(0 0 0 / 0.6);
-  stroke-width: 2;
+  stroke: currentColor;
+  stroke-width: 1.7;
   stroke-linecap: round;
 }
 
-.v2 :is(.board-shut, .pin-card):focus-visible {
+.v2 :is(.board-shut, .pin-card, .board-eject):focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 
-/* where the photos go; they never leave it. --s scales the whole board to
-   the window */
+/* where the photos go; they never leave it. motion.ts sets the scale
+   (--s), the record's size (--z) and how wide what's under it is (--uw).
+   its own stacking, so no card ever comes up over the header or the cross */
 .v2 .board-area {
   --s: 1;
+  --z: 232px;
+  --uw: 248px;
   position: absolute;
-  inset: 72px 28px 44px;
+  inset: 96px 28px 24px;
+  isolation: isolate;
 }
 
-@media (max-height: 860px) {
-  .v2 .board-area {
-    --s: 0.84;
+/* the record, in a sunken square frame in the middle */
+.v2 .board-zone {
+  position: absolute;
+  top: calc(50% - 30px);
+  left: 50%;
+  z-index: 1;
+  width: var(--z);
+  height: var(--z);
+  border-radius: 22px;
+  background: #eeede7;
+  box-shadow:
+    inset 0 2px 5px rgb(20 20 20 / 0.08),
+    inset 0 0 0 1px rgb(20 20 20 / 0.06),
+    0 1px 0 rgb(255 255 255 / 0.9);
+  translate: -50% -50%;
+  transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v2 .board-zone::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1.5px dashed rgb(20 20 20 / 0.16);
+  border-radius: 15px;
+  transition: border-color 0.15s;
+}
+
+/* lit up while a photo is held over it */
+.v2 .board-zone::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 26px;
+  box-shadow:
+    0 0 0 2px rgb(31 79 255 / 0.55),
+    0 0 32px 6px rgb(31 79 255 / 0.18);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.v2 .board-zone[data-hot] {
+  scale: 1.025;
+}
+
+.v2 .board-zone[data-hot]::before {
+  border-color: rgb(31 79 255 / 0.5);
+}
+
+.v2 .board-zone[data-hot]::after {
+  opacity: 1;
+}
+
+.v2 .board-record {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  box-shadow: 0 8px 18px -6px rgb(10 12 18 / 0.45);
+  transition:
+    translate 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v2 .board-zone[data-hot] .board-record {
+  scale: 1.04;
+}
+
+/* with a photo on it, the record slides half out from behind, like a
+   record from its sleeve */
+.v2 .board-zone[data-full] .board-record {
+  translate: 30% 0;
+}
+
+/* grooves, a cobalt label with its hole, and a mark that shows it turning */
+.v2 .board-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      #f7f6f2 0 3.4%,
+      #1f4fff 3.8% 17%,
+      #121317 17.4% 19%,
+      transparent 19.4%
+    ), repeating-radial-gradient(circle, #1b1c20 0 1.4px, #26272d 1.4px 2.8px);
+}
+
+.v2 .board-disc::after {
+  content: "";
+  position: absolute;
+  top: 35%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 6%;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.75);
+}
+
+.v2 .board-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgb(255 255 255 / 0.16) 13%,
+    transparent 19% 58%,
+    rgb(255 255 255 / 0.1) 63%,
+    transparent 69%
+  );
+}
+
+/* a photo goes on: it turns up to speed and runs down again (there's no
+   song yet); with a song it keeps turning */
+.v2 .board-zone[data-full] .board-disc {
+  animation: board-spin 2.4s cubic-bezier(0.25, 0.6, 0.35, 1) 0.15s 1;
+}
+
+.v2 .board-zone[data-playing] .board-disc {
+  animation: board-spin 1.8s linear infinite;
+}
+
+@keyframes board-spin {
+  to {
+    rotate: 1turn;
   }
 }
 
-@media (max-height: 720px) {
-  .v2 .board-area {
-    --s: 0.7;
+/* under the record: what to do, or what's playing */
+.v2 .board-under {
+  position: absolute;
+  top: calc(50% - 30px + var(--z) / 2 + 14px);
+  left: 50%;
+  z-index: 1;
+  width: var(--uw);
+  translate: -50% 0;
+  text-align: center;
+}
+
+.v2 .board-hint {
+  margin: 0;
+  font-size: 13.5px;
+  font-style: italic;
+  line-height: 1.45;
+  color: #80858c;
+}
+
+.v2 .board-hint-hot,
+.v2 .board-zone[data-hot] + .board-under .board-hint-idle {
+  display: none;
+}
+
+.v2 .board-zone[data-hot] + .board-under .board-hint-hot {
+  display: inline;
+  color: var(--blue);
+}
+
+.v2 .board-now {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  padding: 4px 0 4px 14px;
+  border: 1px solid rgb(20 20 20 / 0.07);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 18px -8px rgb(15 20 30 / 0.22);
+  text-align: left;
+  animation: board-now-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v2 .board-now[hidden],
+.v2 .board-hint[hidden] {
+  display: none;
+}
+
+@keyframes board-now-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
   }
 }
 
-@media (max-width: 700px) {
-  .v2 .board-area {
-    --s: 0.5;
-    inset: 84px 12px 34px;
+/* four little bars: still until a song plays */
+.v2 .board-eq {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.v2 .board-eq i {
+  width: 3px;
+  height: 14px;
+  border-radius: 1.5px;
+  background: var(--blue);
+  opacity: 0.35;
+  transform: scaleY(0.25);
+  transform-origin: 50% 100%;
+}
+
+.v2 .board-now[data-playing] .board-eq i {
+  opacity: 1;
+  animation: board-eq 0.9s ease-in-out infinite;
+}
+
+.v2 .board-eq i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.v2 .board-eq i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.v2 .board-eq i:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
+@keyframes board-eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }
 
-.v2 .board-strings {
+.v2 .board-now-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.v2 .board-now-title,
+.v2 .board-now-song {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v2 .board-now-title {
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.v2 .board-now-song {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #747a82;
+}
+
+/* a 44px place to press, a smaller round cross in it */
+.v2 .board-eject {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.v2 .board-eject::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: rgb(20 20 20 / 0.06);
+  transition: background-color 0.15s;
+}
+
+.v2 .board-eject:hover::before {
+  background: rgb(20 20 20 / 0.11);
+}
+
+.v2 .board-eject svg {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* how far through the song: only once there is one */
+.v2 .board-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--blue);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 50%;
+}
+
+.v2 .board-now:not([data-song]) .board-progress {
+  display: none;
+}
+
+/* the strings, behind the photos, and the pins they're tied with, above */
+.v2 :is(.board-strings, .board-pins) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -472,219 +778,54 @@
   pointer-events: none;
 }
 
+.v2 .board-strings {
+  z-index: 2;
+}
+
+.v2 .board-pins {
+  z-index: 900;
+}
+
 .v2 .board-strings path {
   fill: none;
-  stroke: rgb(226 104 158 / 0.5);
-  stroke-width: 1.1;
+  stroke: rgb(184 92 124 / 0.45);
+  stroke-width: 1.15;
   stroke-linecap: round;
-}
-
-/* the frame in the middle, empty until a photo is dropped on it */
-.v2 .board-frame {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  width: calc(244px * var(--s));
-  height: calc(244px * var(--s));
-  border-radius: 18px;
-  background: linear-gradient(155deg, #fff, #f2f3f5);
-  box-shadow:
-    0 18px 40px rgb(30 30 40 / 0.14),
-    0 2px 6px rgb(30 30 40 / 0.06),
-    inset 0 1px 0 rgb(255 255 255 / 0.9);
-  transform: translate(-50%, -50%);
   transition:
-    box-shadow 0.25s,
-    scale 0.25s;
+    stroke 0.15s,
+    stroke-width 0.15s;
 }
 
-.v2 .board-frame[data-hot] {
-  scale: 1.04;
-  box-shadow:
-    0 24px 50px rgb(30 30 40 / 0.2),
-    0 2px 6px rgb(30 30 40 / 0.08),
-    inset 0 0 0 2px rgb(224 85 156 / 0.35);
+/* the strings of the photo in hand */
+.v2 .board-strings path[data-on] {
+  stroke: rgb(184 92 124 / 0.75);
+  stroke-width: 1.5;
 }
 
-.v2 .board-frame-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 14px;
-  font-size: max(11px, calc(13.5px * var(--s)));
-  line-height: 1.6;
-  text-align: center;
-  color: #a7abb3;
+.v2 .board-pins circle {
+  fill: #c2577f;
+  stroke: #fffdf9;
+  stroke-width: 1.2;
 }
 
-.v2 .board-frame[data-full] .board-frame-empty {
-  visibility: hidden;
-}
-
-.v2 .board-frame-photo {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 18px;
-}
-
-.v2 .board-frame-bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 10px 14px;
-  border-radius: 0 0 18px 18px;
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0));
-  color: #fff;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.5;
-  opacity: 0;
-  translate: 0 6px;
-  transition:
-    opacity 0.3s,
-    translate 0.3s;
-  pointer-events: none;
-}
-
-.v2 .board-frame[data-full] .board-frame-bar {
-  opacity: 1;
-  translate: 0 0;
-  pointer-events: auto;
-}
-
-.v2 .board-frame-caption {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* three little bars bobbing while the song plays */
-.v2 .board-eq {
-  display: none;
-  align-items: flex-end;
-  gap: 2px;
-  height: 12px;
-}
-
-.v2 .board-frame[data-playing] .board-eq {
-  display: flex;
-}
-
-.v2 .board-eq i {
-  width: 2.5px;
-  height: 12px;
-  border-radius: 1px;
-  background: #fff;
-  transform-origin: 50% 100%;
-  animation: board-eq 0.9s ease-in-out infinite;
-}
-
-.v2 .board-eq i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.v2 .board-eq i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes board-eq {
-  0%,
-  100% {
-    transform: scaleY(0.3);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-.v2 .board-eject {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.25);
-  cursor: pointer;
-}
-
-.v2 .board-eject:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.v2 .board-eject svg {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.v2 .board-toast {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 50%;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: #1f2226;
-  color: #fff;
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, 4px);
-  transition:
-    opacity 0.25s,
-    transform 0.25s;
-  pointer-events: none;
-}
-
-.v2 .board-toast[data-on] {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-/* a photo, at --fx --fy of the room the board has for it */
+/* a photo, printed: a white edge, a tight shadow; motion.ts places it */
 .v2 .pin-card {
-  --cw: calc(var(--w) * 1px * var(--s));
-  --ch: calc(var(--h) * 1px * var(--s));
   position: absolute;
-  top: calc(var(--fy) * (100% - var(--ch)));
-  left: calc(var(--fx) * (100% - var(--cw)));
-  z-index: 2;
+  top: 0;
+  left: 0;
   display: block;
-  width: var(--cw);
-  height: var(--ch);
-  padding: 4px;
+  width: calc(var(--w) * var(--s) * 1px);
+  height: calc(var(--h) * var(--s) * 1px);
+  padding: clamp(3.5px, calc(6px * var(--s)), 6px);
   border: 0;
-  border-radius: 14px;
-  background: #fff;
+  border-radius: 9px;
+  background: #fffdf9;
   box-shadow:
-    0 10px 22px rgb(20 20 30 / 0.14),
-    0 2px 5px rgb(20 20 30 / 0.08);
-  transform: rotate(calc(var(--r) + var(--lean, 0deg)));
-  transition:
-    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.18s,
-    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
-    top 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    0 1px 2px rgb(24 28 34 / 0.14),
+    0 5px 12px -4px rgb(24 28 34 / 0.16),
+    0 16px 28px -16px rgb(24 28 34 / 0.2);
+  transform-origin: 50% 50%;
+  will-change: transform;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -692,33 +833,34 @@
   -webkit-touch-callout: none;
 }
 
-.v2 .pin-card:hover {
+/* lifted: a deeper, softer shadow */
+.v2 .pin-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   box-shadow:
-    0 14px 28px rgb(20 20 30 / 0.18),
-    0 3px 7px rgb(20 20 30 / 0.1);
-}
-
-/* carried: it trails the pointer by a hair and leans into the move */
-.v2 .pin-card[data-dragging] {
-  cursor: grabbing;
-  box-shadow:
-    0 22px 40px rgb(20 20 30 / 0.22),
-    0 4px 10px rgb(20 20 30 / 0.1);
-  transition:
-    box-shadow 0.18s,
-    transform 0.25s ease-out,
-    top 0.09s linear,
-    left 0.09s linear;
-}
-
-/* in the frame: gone from the board until it's taken out again */
-.v2 .pin-card[data-in-frame] {
+    0 3px 6px rgb(24 28 34 / 0.12),
+    0 26px 44px -12px rgb(24 28 34 / 0.32);
   opacity: 0;
-  filter: saturate(0.5);
+  transition: opacity 0.12s;
   pointer-events: none;
 }
 
-.v2 :is(.pin-photo, .board-frame-photo) :is(svg, img) {
+.v2 .pin-card:hover::after {
+  opacity: 0.4;
+}
+
+.v2 .pin-card[data-lifted] {
+  cursor: grabbing;
+}
+
+.v2 .pin-card[data-lifted]::after {
+  opacity: 1;
+}
+
+.v2 :is(.pin-photo) :is(svg, img) {
   display: block;
   width: 100%;
   height: 100%;
@@ -731,63 +873,107 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 5px;
 }
 
 .v2 .pin-caption {
   position: absolute;
-  top: calc(100% + 7px);
-  left: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.1;
-  color: #8a8f98;
+  top: calc(100% + 6px);
+  left: 3px;
+  font-size: clamp(11px, calc(13px * var(--s)), 13px);
+  font-style: italic;
+  line-height: 1.2;
+  color: #626a73;
   white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+/* on the record, small: no caption (it's under the record instead); and
+   held over it, the caption gives way to the record's own words */
+.v2 .pin-card:is([data-on], [data-over]) .pin-caption {
+  opacity: 0;
 }
 
 @media (max-width: 700px) {
-  .v2 .pin-card {
-    padding: 3px;
-    border-radius: 10px;
+  .v2 .board-wrap {
+    padding: 8px;
   }
 
-  .v2 .pin-photo {
-    border-radius: 7px;
+  .v2 .board-sheet {
+    border-radius: 20px;
   }
 
+  .v2 .board-head {
+    top: 18px;
+    left: 20px;
+  }
+
+  .v2 .board-head h2 {
+    font-size: 23px;
+  }
+
+  .v2 .board-head p {
+    font-size: 13px;
+  }
+
+  .v2 .board-shut {
+    top: 14px;
+    right: 14px;
+  }
+
+  .v2 .board-area {
+    inset: 80px 12px 12px;
+  }
+
+  .v2 .board-hint {
+    font-size: 12.5px;
+  }
+
+  /* a long caption wraps (arrange.ts allows for it); a string passing
+     behind it is cut back by a little of the paper round the letters */
   .v2 .pin-caption {
-    top: calc(100% + 4px);
-    font-size: 10px;
-  }
-
-  .v2 .board-frame-bar {
-    height: 32px;
-    padding: 6px 10px;
-    font-size: 11px;
+    width: max-content;
+    max-width: 88px;
+    white-space: normal;
+    text-shadow:
+      0 0 1px #f7f6f2,
+      0 0 2px #f7f6f2,
+      0 0 3px #f7f6f2,
+      0 0 4px #f7f6f2;
   }
 }
 
-/* coming in: the sheet out of a blur, then the photos, one by one */
+/* coming in: the sheet rises, the header and record fade up, the photos
+   come out of the folder (motion.ts) and show as they leave it; going,
+   it all sinks away before the dialog shuts */
 @media (prefers-reduced-motion: no-preference) {
   .v2 dialog.board[open]::backdrop {
     animation: board-fade 0.3s ease-out;
   }
 
-  .v2 .board-wrap {
-    animation: board-wrap-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  .v2 .board-sheet {
+    animation: board-sheet-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .v2 .board-sheet {
-    animation: board-sheet-in 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  .v2 :is(.board-head, .board-zone, .board-under) {
+    animation: board-fade 0.35s ease-out 0.1s backwards;
+  }
+
+  .v2 :is(.board-strings, .board-pins) {
+    animation: board-fade 0.4s ease-out 0.2s backwards;
   }
 
   .v2 .pin-card {
-    animation: board-pin-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(80ms + var(--i) * 35ms);
+    animation: board-fade 0.22s ease-out backwards;
+    animation-delay: calc(40ms + var(--i) * 30ms);
   }
 
-  .v2 .board-frame-photo {
-    animation: board-photo-in 0.35s ease-out;
+  .v2 dialog.board[data-closing]::backdrop {
+    animation: board-fade-out 0.26s ease-in forwards;
+  }
+
+  .v2 dialog.board[data-closing] .board-sheet {
+    animation: board-sheet-out 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 }
 
@@ -797,42 +983,51 @@
   }
 }
 
-@keyframes board-wrap-in {
-  from {
+@keyframes board-fade-out {
+  to {
     opacity: 0;
-    filter: blur(14px);
-    scale: 0.96;
   }
 }
 
 @keyframes board-sheet-in {
   from {
-    filter: blur(8px);
-    translate: 0 30px;
-    scale: 0.985;
-  }
-}
-
-@keyframes board-pin-in {
-  from {
     opacity: 0;
-    filter: blur(18px);
+    translate: 0 22px;
+    scale: 0.97;
   }
 }
 
-@keyframes board-photo-in {
-  from {
+@keyframes board-sheet-out {
+  to {
     opacity: 0;
-    scale: 1.04;
+    translate: 0 14px;
+    scale: 0.975;
   }
 }
 
+/* reduced motion: nothing slides, turns or bobs */
 @media (prefers-reduced-motion: reduce) {
-  .v2 :is(.pin-card, .board-folder-tip) {
+  .v2
+    :is(
+      .board-zone,
+      .board-zone::before,
+      .board-zone::after,
+      .board-record,
+      .board-shut,
+      .board-eject::before,
+      .pin-card::after,
+      .pin-caption,
+      .board-strings path
+    ) {
     transition: none;
   }
 
-  .v2 .board-eq i {
+  .v2 :is(.board-disc, .board-eq i, .board-now) {
     animation: none;
+  }
+
+  .v2 .board-zone[data-hot],
+  .v2 .board-zone[data-hot] .board-record {
+    scale: none;
   }
 }

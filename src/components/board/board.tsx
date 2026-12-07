@@ -1,109 +1,35 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { type Layout, sizeOf } from "@/components/board/arrange";
+import { createMotion, type Motion } from "@/components/board/motion";
 import { PhotoFill } from "@/components/board/scenes";
 import { BOARD, type Pinned } from "@/content/board";
 
+export type { Layout, Spot } from "@/components/board/arrange";
+
 /*
  * the board itself, inside the dialog (see board/index.tsx): photos round
- * an empty frame in the middle, tied together with string. drag a photo
- * onto the frame (or just press it) and the frame shows it and its song
- * plays; the photo itself slips back to its place, out of sight, and its
- * strings run to the frame instead. take it out (the little cross on the
- * frame), or put another one in, and the song fades out.
+ * a record in the middle, tied to their neighbours with string. drag a
+ * photo onto the record (or just press it) and it springs into place there
+ * and its song plays; the one that was there goes back to its own place.
+ * drag it off again, press it again, or press the cross under the record,
+ * and the song fades out.
  *
- * while a photo is dragged nothing goes through react: its place is
- * written straight onto it (css eases it there) and the strings are
- * redrawn every frame from where the cards actually are on screen. the new
- * place is handed up when it's let go.
+ * how things move (the springs, the strings, sliding to a stop) is all in
+ * board/motion.ts, outside react; here is what's on the board and what
+ * plays. where the photos go the first time is board/arrange.ts.
  */
 
-/** where a card sits: 0–1 across and down the room the board has for it */
-export type Spot = { fx: number; fy: number; r: number };
-export type Layout = Record<string, Spot>;
-
-const DRAG_PX = 5; // moved further than this and it's a drag, not a press
 const NUDGE_PX = 12; // an arrow key; with shift, four times as far
 const FADE_MS = 600;
-const FRAME = "frame";
-const FRAME_TOP = "frame-top"; // the frame's top edge, over from the photo
-type From = number | typeof FRAME;
-type End = From | typeof FRAME_TOP;
-
-// how big each photo is on a full-size board, by its shape; which of the
-// sizes a photo gets goes round with its place in the list
-const SIZES: Record<Pinned["shape"], [number, number][]> = {
-  portrait: [
-    [125, 160],
-    [160, 205],
-    [180, 220],
-  ],
-  landscape: [
-    [165, 125],
-    [215, 175],
-  ],
-  square: [
-    [145, 145],
-    [195, 195],
-    [225, 225],
-  ],
-};
-
-// the strings: each photo to the next one round the board, a few long ones
-// across, plenty into the frame and a few down onto its top edge (those
-// always start at a photo). the third number makes a second string
-// alongside one that's already there (a little apart, hanging lower)
-const STRINGS: readonly [From, End, number][] = (
-  [
-    ...BOARD.slice(1).map((_, i): [From, End, number] => [i, i + 1, 0]),
-    [0, 7, 0],
-    [8, 4, 0],
-    [8, 6, 0],
-    [7, 5, 0],
-    [9, FRAME, 0],
-    [9, FRAME, 1],
-    [4, FRAME, 0],
-    [4, FRAME, 1],
-    [3, FRAME, 0],
-    [5, FRAME, 0],
-    [2, FRAME, 0],
-    [8, FRAME, 0],
-    [0, FRAME_TOP, 0],
-    [1, FRAME_TOP, 0],
-    [2, FRAME_TOP, 0],
-  ] as [From, End, number][]
-).filter(([a, b]) =>
-  [a, b].every((n) => typeof n === "string" || n < BOARD.length),
-);
-
-/** round the frame in the middle, the same way every time */
-export function scatter(narrow: boolean): Layout {
-  const wobble = (n: number) => {
-    const x = Math.sin(n * 12.9898) * 43758.5453;
-    return x - Math.floor(x) - 0.5; // -0.5 to 0.5
-  };
-  const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  const out: Layout = {};
-  BOARD.forEach((pin, i) => {
-    // evenly round an oval, starting top left, with a little give
-    const a = -Math.PI * 0.8 + (i / BOARD.length) * Math.PI * 2;
-    out[pin.id] = {
-      fx: clamp(
-        0.5 + Math.cos(a) * (narrow ? 0.66 : 0.6) + wobble(i + 1) * 0.1,
-      ),
-      fy: clamp(
-        0.5 + Math.sin(a) * (narrow ? 0.62 : 0.66) + wobble(i + 31) * 0.1,
-      ),
-      r: Math.round(wobble(i + 61) * 12 * 10) / 10,
-    };
-  });
-  return out;
-}
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+// a string round the board between each photo and the next, and three to
+// the record: the paths are made here and drawn by motion.ts
+const TIES = BOARD.length + Math.min(3, BOARD.length);
 
 /** a song fades out, then stops (on phones that ignore the volume, at once
  * at the end of the fade) */
 function fadeOut(el: HTMLAudioElement) {
   el.onerror = null;
+  el.ontimeupdate = null;
   const from = el.volume;
   const t0 = performance.now();
   const step = (t: number) => {
@@ -118,120 +44,45 @@ function fadeOut(el: HTMLAudioElement) {
   requestAnimationFrame(step);
 }
 
-/** a string hanging between two points; a second one (k) a touch apart */
-function hang(a: [number, number], b: [number, number], k = 0) {
-  const dx = b[0] - a[0];
-  const sag = Math.min(48, Math.hypot(dx, b[1] - a[1]) * 0.1) * (1 + k * 0.6);
-  const y0 = a[1] + k * 7;
-  const y1 = b[1] + k * 7;
-  const f = (n: number) => n.toFixed(1);
-  return `M${f(a[0])} ${f(y0)}C${f(a[0] + dx * 0.4)} ${f(y0 + sag)} ${f(b[0] - dx * 0.4)} ${f(y1 + sag)} ${f(b[0])} ${f(y1)}`;
-}
-
 export function Board({
   layout,
+  from,
+  onArrange,
   onMove,
 }: {
-  layout: Layout;
-  /** a card was let go (or nudged) somewhere new */
+  /** where each photo was left, or null to lay them out afresh */
+  layout: Layout | null;
+  /** where the board came out of, in window pixels */
+  from: { x: number; y: number } | null;
+  onArrange: (layout: Layout) => void;
+  /** a card came to rest (or was nudged) somewhere new */
   onMove: (id: string, fx: number, fy: number) => void;
 }) {
-  // the photo in the frame, and whether its song is playing
+  // the photo on the record, and what its song is doing
   const [placed, setPlaced] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState<"none" | "loading" | "playing" | "error">(
+    "none",
+  );
   const area = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  const eject = useRef<HTMLButtonElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const now = useRef<HTMLDivElement>(null);
   const strings = useRef<SVGSVGElement>(null);
+  const pins = useRef<SVGSVGElement>(null);
+  const motion = useRef<Motion | null>(null);
   const live = useRef({
-    raf: 0,
-    until: 0,
-    z: 2,
-    placed: null as string | null,
-    // where focus goes once the frame has changed (keyboard only)
-    focus: null as null | "eject" | string,
+    audio: null as HTMLAudioElement | null,
     // a press that turned into a drag doesn't also count as a press
     dragged: false,
-    drag: null as null | {
-      id: string;
-      el: HTMLElement;
-      pointer: number;
-      x: number;
-      y: number;
-      fx: number;
-      fy: number;
-      roomX: number;
-      roomY: number;
-      moved: boolean;
-      // where it is now, 0–1, and where the pointer was a moment ago
-      nx: number;
-      ny: number;
-      lastX: number;
-    },
-    audio: null as HTMLAudioElement | null,
   });
 
-  const card = (id: string | null) =>
-    id
-      ? (area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null)
-      : null;
-
-  /** the strings, redrawn from where things are right now */
-  const draw = () => {
-    const box = area.current;
-    const svg = strings.current;
-    if (!box || !svg) return;
-    const origin = box.getBoundingClientRect();
-    const middle = (el: Element | null | undefined): [number, number] => {
-      const r = el?.getBoundingClientRect();
-      return r
-        ? [
-            r.left + r.width / 2 - origin.left,
-            r.top + r.height / 2 - origin.top,
-          ]
-        : [0, 0];
-    };
-    // a photo that's in the frame has its strings run to the frame
-    const at = (n: From) =>
-      n === FRAME || BOARD[n].id === live.current.placed
-        ? middle(frame.current)
-        : middle(card(BOARD[n].id));
-    // the frame's top edge, as near above the photo as it goes
-    const edge = (from: [number, number]): [number, number] => {
-      const r = frame.current?.getBoundingClientRect();
-      if (!r) return from;
-      const left = r.left - origin.left + 28;
-      const right = r.right - origin.left - 28;
-      return [Math.min(right, Math.max(left, from[0])), r.top - origin.top + 2];
-    };
-    svg.setAttribute("viewBox", `0 0 ${origin.width} ${origin.height}`);
-    const paths = svg.children;
-    STRINGS.forEach(([a, b, twin], k) => {
-      const from = at(a);
-      const inFrame =
-        typeof a === "number" && BOARD[a].id === live.current.placed;
-      const to = b === FRAME_TOP ? (inFrame ? from : edge(from)) : at(b);
-      const same = from[0] === to[0] && from[1] === to[1];
-      paths[k]?.setAttribute("d", same ? "" : hang(from, to, twin));
-    });
-  };
-
-  /** keep redrawing the strings for a while: something is on the move */
-  const follow = (ms: number) => {
-    const l = live.current;
-    l.until = Math.max(l.until, performance.now() + ms);
-    if (l.raf) return;
-    const tick = () => {
-      draw();
-      l.raf = performance.now() < l.until ? requestAnimationFrame(tick) : 0;
-    };
-    l.raf = requestAnimationFrame(tick);
-  };
+  const cardEl = (id: string) =>
+    area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null;
 
   const stopSong = () => {
     const el = live.current.audio;
     live.current.audio = null;
     if (el) fadeOut(el);
+    now.current?.style.setProperty("--p", "0");
   };
 
   const playSong = (pin: Pinned) => {
@@ -241,13 +92,22 @@ export function Board({
     const el = new Audio(src);
     live.current.audio = el;
     el.volume = 0;
+    setSound("loading");
     const mine = () => live.current.audio === el;
-    el.onerror = () => mine() && setPlaying(false);
-    el.onended = () => mine() && setPlaying(false);
+    el.onerror = () => mine() && setSound("error");
+    el.onended = () => mine() && setSound("none");
+    // how far through it is, straight onto the bar
+    el.ontimeupdate = () => {
+      if (mine() && el.duration)
+        now.current?.style.setProperty(
+          "--p",
+          (el.currentTime / el.duration).toFixed(4),
+        );
+    };
     el.play()
       .then(() => {
         if (!mine()) return;
-        setPlaying(true);
+        setSound("playing");
         const t0 = performance.now();
         const step = (t: number) => {
           if (!mine()) return;
@@ -257,146 +117,89 @@ export function Board({
         requestAnimationFrame(step);
       })
       // no file, or stopped before it started
-      .catch(() => mine() && setPlaying(false));
+      .catch(() => mine() && setSound("error"));
   };
 
-  const top = (el: HTMLElement) => {
-    const l = live.current;
-    l.z += 1;
-    el.style.zIndex = String(l.z);
-  };
-
-  /** a photo into the frame (the one there goes back), or the frame empty */
-  const place = (pin: Pinned | null, focus: null | "eject" | string = null) => {
+  /** a photo onto the record (the one there goes back), or the record bare */
+  const place = (pin: Pinned | null) => {
     stopSong();
-    setPlaying(false);
+    setSound("none");
     setPlaced(pin?.id ?? null);
-    live.current.placed = pin?.id ?? null;
-    live.current.focus = focus;
-    const el = card(pin?.id ?? null);
-    if (pin && el) {
-      // it slips back to where it was, out of sight, for when it comes out
-      el.style.setProperty("--fx", String(layout[pin.id].fx));
-      el.style.setProperty("--fy", String(layout[pin.id].fy));
-      playSong(pin);
-    }
-    follow(900);
+    motion.current?.setPlaced(pin ? BOARD.indexOf(pin) : -1);
+    if (pin) playSong(pin);
   };
 
-  // the strings once the board is up (following the cards as they come
-  // in), and whenever a card is put somewhere new or into the frame (a
-  // resize is seen to below)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: draw and follow only reach into refs; layout and placed are what move the strings
+  // the motion, once the board is in the page (and gone with it)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; layout, from and the callbacks are only read at the start, and the engine keeps its own state after that
   useLayoutEffect(() => {
-    draw();
-    follow(1000);
-  }, [layout, placed]);
-
-  // focus follows the photo into the frame (its card goes inert) and out
-  useEffect(() => {
-    const want = live.current.focus;
-    live.current.focus = null;
-    if (want === "eject") eject.current?.focus();
-    else if (want) card(want)?.focus();
-  });
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follow only reaches into refs; this is set up once
-  useEffect(() => {
     const box = area.current;
-    if (!box) return;
-    const watch = new ResizeObserver(() => follow(100));
+    const z = zone.current;
+    const s = strings.current;
+    const p = pins.current;
+    if (!box || !z || !s || !p) return;
+    const cards = BOARD.map((pin) => cardEl(pin.id)).filter(
+      (el): el is HTMLElement => el !== null,
+    );
+    if (cards.length !== BOARD.length) return;
+    const m = createMotion({
+      area: box,
+      zone: z,
+      cards,
+      strings: s,
+      pins: p,
+      board: BOARD,
+      layout,
+      from,
+      reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      onArrange,
+      onMove,
+      // dropped on the record, or dragged off it (it stays where it's left)
+      onDrop: (id) => {
+        const pin = BOARD.find((q) => q.id === id) ?? null;
+        if (pin) place(pin);
+        else {
+          stopSong();
+          setSound("none");
+          setPlaced(null);
+        }
+      },
+    });
+    motion.current = m;
+    const watch = new ResizeObserver(() => m.resize());
     watch.observe(box);
     const l = live.current;
     return () => {
       watch.disconnect();
-      cancelAnimationFrame(l.raf);
-      l.raf = 0;
+      m.destroy();
+      motion.current = null;
       if (l.audio) fadeOut(l.audio);
       l.audio = null;
     };
   }, []);
 
-  /** is the pointer over the frame? (the card trails it by a hair) */
-  const overFrame = (e: React.PointerEvent) => {
-    const z = frame.current?.getBoundingClientRect();
-    if (!z) return false;
-    const { clientX: x, clientY: y } = e;
-    return x > z.left && x < z.right && y > z.top && y < z.bottom;
-  };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLElement>, pin: Pinned) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>, i: number) => {
     if (e.button !== 0) return;
-    const el = e.currentTarget;
-    const box = area.current;
-    if (!box) return;
-    top(el);
+    const m = motion.current;
+    if (!m?.grab(i, e.nativeEvent)) return;
+    live.current.dragged = false;
     try {
-      el.setPointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // not a real pointer (or already gone): the drag still works inside
     }
-    const roomX = Math.max(1, box.clientWidth - el.offsetWidth);
-    const roomY = Math.max(1, box.clientHeight - el.offsetHeight);
-    const spot = layout[pin.id];
-    live.current.dragged = false;
-    live.current.drag = {
-      id: pin.id,
-      el,
-      pointer: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      fx: spot.fx,
-      fy: spot.fy,
-      roomX,
-      roomY,
-      moved: false,
-      nx: spot.fx,
-      ny: spot.fy,
-      lastX: e.clientX,
-    };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    const d = live.current.drag;
-    if (!d || d.pointer !== e.pointerId) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (!d.moved) {
-      if (Math.hypot(dx, dy) < DRAG_PX) return;
-      d.moved = true;
-      d.el.dataset.dragging = "";
-    }
-    d.nx = clamp01(d.fx + dx / d.roomX);
-    d.ny = clamp01(d.fy + dy / d.roomY);
-    d.el.style.setProperty("--fx", String(d.nx));
-    d.el.style.setProperty("--fy", String(d.ny));
-    // it leans a little into the way it's going
-    const lean = Math.max(-8, Math.min(8, (e.clientX - d.lastX) * 0.5));
-    d.lastX = e.clientX;
-    d.el.style.setProperty("--lean", `${lean.toFixed(1)}deg`);
-    frame.current?.toggleAttribute("data-hot", overFrame(e));
-    follow(300);
+    motion.current?.move(e.nativeEvent);
   };
 
   const onPointerEnd = (e: React.PointerEvent<HTMLElement>) => {
-    const d = live.current.drag;
-    if (!d || d.pointer !== e.pointerId) return;
-    live.current.drag = null;
-    if (!d.moved) return;
-    delete d.el.dataset.dragging;
-    d.el.style.removeProperty("--lean");
-    frame.current?.removeAttribute("data-hot");
+    const was = motion.current?.release(e.nativeEvent, e.type !== "pointerup");
     // a cancelled pointer (the browser took over) has no click to swallow
-    live.current.dragged = e.type === "pointerup";
-    const pin = BOARD.find((p) => p.id === d.id);
-    if (e.type === "pointerup" && pin && overFrame(e)) place(pin, "eject");
-    else {
-      onMove(d.id, d.nx, d.ny);
-      follow(900);
-    }
+    if (was && e.type === "pointerup") live.current.dragged = true;
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>, pin: Pinned) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>, i: number) => {
     const step: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -404,23 +207,10 @@ export function Board({
       ArrowDown: [0, 1],
     };
     const dir = step[e.key];
-    const box = area.current;
-    if (!dir || !box) return;
+    if (!dir) return;
     e.preventDefault();
-    const el = e.currentTarget;
-    top(el);
     const px = NUDGE_PX * (e.shiftKey ? 4 : 1);
-    const spot = layout[pin.id];
-    onMove(
-      pin.id,
-      clamp01(
-        spot.fx + (dir[0] * px) / Math.max(1, box.clientWidth - el.offsetWidth),
-      ),
-      clamp01(
-        spot.fy +
-          (dir[1] * px) / Math.max(1, box.clientHeight - el.offsetHeight),
-      ),
-    );
+    motion.current?.nudge(i, dir[0] * px, dir[1] * px);
   };
 
   const onClick = (e: React.MouseEvent, pin: Pinned) => {
@@ -430,102 +220,118 @@ export function Board({
       live.current.dragged = false;
       return;
     }
-    place(pin, "eject");
+    place(placed === pin.id ? null : pin);
   };
 
   const shown = BOARD.find((pin) => pin.id === placed);
   const song = shown?.song?.src ? shown.song : null;
+  const status = !shown
+    ? ""
+    : !song
+      ? "song coming soon"
+      : sound === "error"
+        ? "couldn't play this one"
+        : sound === "loading"
+          ? "starting…"
+          : `${song.title} · ${song.artist}`;
 
   return (
     <div className="board-area" ref={area}>
-      <svg className="board-strings" ref={strings} aria-hidden="true">
-        {STRINGS.map(([a, b, twin]) => (
-          <path key={`${a}-${b}-${twin}`} />
-        ))}
-      </svg>
       <div
-        className="board-frame"
-        ref={frame}
+        className="board-zone"
+        ref={zone}
         data-full={shown ? "" : undefined}
-        data-playing={playing ? "" : undefined}
+        data-playing={sound === "playing" ? "" : undefined}
+        aria-hidden="true"
       >
-        <p className="board-frame-empty">
-          drop a photo in here
-          <br />
-          to hear the song it goes with
-        </p>
-        {shown ? (
-          // keyed, so each new photo comes in afresh
-          <span key={shown.id} className="board-frame-photo">
-            <PhotoFill pin={shown} />
+        <span className="board-record">
+          <span className="board-disc" />
+          <span className="board-shine" />
+        </span>
+      </div>
+      <div className="board-under">
+        <p className="board-hint" hidden={!!shown}>
+          <span className="board-hint-idle">
+            drop a photo on the record
+            <br />
+            to hear its song
           </span>
-        ) : null}
-        <div className="board-frame-bar" aria-hidden={shown ? undefined : true}>
-          <span className="board-frame-caption">{shown?.caption}</span>
+          <span className="board-hint-hot">let go to play it</span>
+        </p>
+        <div
+          className="board-now"
+          ref={now}
+          hidden={!shown}
+          data-song={song ? "" : undefined}
+          data-playing={sound === "playing" ? "" : undefined}
+        >
           <span className="board-eq" aria-hidden="true">
             <i />
             <i />
             <i />
+            <i />
+          </span>
+          <span className="board-now-text">
+            <span className="board-now-title">{shown?.caption}</span>
+            <span className="board-now-song">{status}</span>
           </span>
           <button
             type="button"
             className="board-eject"
-            ref={eject}
-            tabIndex={shown ? 0 : -1}
-            aria-label={shown ? `Take ${shown.caption} out of the frame` : ""}
-            onClick={() => shown && place(null, shown.id)}
+            aria-label={shown ? `Take ${shown.caption} off the record` : ""}
+            onClick={() => {
+              if (!shown) return;
+              const id = shown.id;
+              place(null);
+              cardEl(id)?.focus();
+            }}
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d="M3 3l6 6M9 3l-6 6" />
             </svg>
           </button>
+          <span className="board-progress" aria-hidden="true" />
         </div>
-        <span
-          className="board-toast"
-          data-on={shown && !song ? "" : undefined}
-          aria-hidden="true"
-        >
-          song coming soon
-        </span>
       </div>
+      <svg className="board-strings" ref={strings} aria-hidden="true">
+        {Array.from({ length: TIES }, (_, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of strings, each always the same one
+          <path key={n} />
+        ))}
+      </svg>
       <p className="sr-only" aria-live="polite">
-        {shown
-          ? song
-            ? `${shown.caption}: ${playing ? "playing " : ""}${song.title} by ${song.artist}`
-            : `${shown.caption}: song coming soon`
-          : ""}
+        {shown ? `${shown.caption}: ${status}` : ""}
       </p>
       {BOARD.map((pin, i) => {
-        const spot = layout[pin.id];
-        const sizes = SIZES[pin.shape];
-        const [w, h] = sizes[i % sizes.length];
-        const inFrame = placed === pin.id;
+        const on = placed === pin.id;
+        const [w, h] = sizeOf(pin, i);
         return (
           <button
             key={pin.id}
             type="button"
             className="pin-card"
             data-pin={pin.id}
-            data-in-frame={inFrame ? "" : undefined}
-            inert={inFrame}
-            aria-label={`${pin.caption}: put it in the frame`}
+            data-on={on ? "" : undefined}
+            aria-pressed={on}
+            aria-label={
+              on
+                ? `${pin.caption}: on the record, press to take it off`
+                : `${pin.caption}: play its song`
+            }
             style={
               {
-                "--fx": spot.fx,
-                "--fy": spot.fy,
-                "--r": `${spot.r}deg`,
                 "--w": w,
                 "--h": h,
                 "--i": i,
               } as React.CSSProperties
             }
-            onPointerDown={(e) => onPointerDown(e, pin)}
+            onPointerDown={(e) => onPointerDown(e, i)}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerEnd}
             onPointerCancel={onPointerEnd}
             onLostPointerCapture={onPointerEnd}
-            onKeyDown={(e) => onKeyDown(e, pin)}
-            onFocus={(e) => top(e.currentTarget)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            onFocus={() => motion.current?.raise(i)}
             onClick={(e) => onClick(e, pin)}
           >
             <span className="pin-photo">
@@ -535,6 +341,12 @@ export function Board({
           </button>
         );
       })}
+      <svg className="board-pins" ref={pins} aria-hidden="true">
+        {Array.from({ length: TIES * 2 }, (_, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two pins per string, fixed
+          <circle key={n} r="2.6" />
+        ))}
+      </svg>
     </div>
   );
 }

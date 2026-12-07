@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Board, type Layout, scatter } from "@/components/board/board";
+import { Board, type Layout } from "@/components/board/board";
 import GlassFolder, {
   type FolderFile,
 } from "@/components/ui/glass-folder-cards";
@@ -15,8 +15,12 @@ import { BOARD } from "@/content/board";
  *
  * the board itself is only put together once it's opened, so the page loads
  * nothing for it but the folder. where each photo was left is kept for as
- * long as the page is.
+ * long as the page is; until one is moved, they're laid out afresh for the
+ * window each time. closing it (the cross, escape, or outside) fades it
+ * away first, unless motion is reduced.
  */
+
+const CLOSE_MS = 260;
 
 // the three photos tucked in it: pale washes in the first board photos'
 // colours, until the board has real photos (TODO(efe): or pass `image`)
@@ -39,14 +43,37 @@ const TUCKED: FolderFile[] = BOARD.slice(0, 3).map((pin) => ({
 export function BoardFolder() {
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
+  const [moved, setMoved] = useState(false);
+  const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const shut = useRef<HTMLButtonElement>(null);
 
   const show = () => {
-    // the first time, the photos are scattered to suit the window's shape
-    if (!layout) setLayout(scatter(window.innerWidth < window.innerHeight));
+    // the photos come out of the folder
+    const r = wrap.current?.querySelector(".gf-root")?.getBoundingClientRect();
+    setFrom(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+    // laid out afresh for this window, unless one has been moved
+    if (!moved) setLayout(null);
     setOpen(true);
+  };
+
+  // shut it: fade it away first (the dialog stays modal meanwhile)
+  const shutting = useRef(0);
+  const requestClose = () => {
+    const d = dialog.current;
+    if (!d?.open || shutting.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      d.close();
+      return;
+    }
+    d.dataset.closing = "";
+    // nothing on it answers while it fades (it unmounts when it's shut)
+    d.querySelector(".board-wrap")?.setAttribute("inert", "");
+    shutting.current = window.setTimeout(() => {
+      shutting.current = 0;
+      d.close();
+    }, CLOSE_MS);
   };
 
   // showModal once the board is in the dialog; the page stops scrolling
@@ -66,6 +93,7 @@ export function BoardFolder() {
   // and if the page goes while it's open
   useEffect(
     () => () => {
+      window.clearTimeout(shutting.current);
       if (dialog.current?.open) dialog.current.close();
     },
     [],
@@ -82,12 +110,17 @@ export function BoardFolder() {
   });
 
   const onClose = () => {
+    window.clearTimeout(shutting.current);
+    shutting.current = 0;
+    if (dialog.current) delete dialog.current.dataset.closing;
     setOpen(false);
     hit()?.focus();
   };
 
-  const move = (id: string, fx: number, fy: number) =>
+  const move = (id: string, fx: number, fy: number) => {
+    setMoved(true);
     setLayout((was) => (was ? { ...was, [id]: { ...was[id], fx, fy } } : was));
+  };
 
   return (
     <div className="board-folder-wrap" ref={wrap}>
@@ -115,14 +148,19 @@ export function BoardFolder() {
         aria-labelledby="board-title"
         aria-describedby="board-about"
         onClose={onClose}
+        // escape: the same fade as the cross
+        onCancel={(e) => {
+          e.preventDefault();
+          requestClose();
+        }}
         // outside the sheet: the dimmed page round it
         onClick={(e) => {
           const t = e.target as HTMLElement;
           if (t === e.currentTarget || t.classList.contains("board-wrap"))
-            dialog.current?.close();
+            requestClose();
         }}
       >
-        {open && layout ? (
+        {open ? (
           <div className="board-wrap">
             <div className="board-sheet">
               <button
@@ -130,7 +168,7 @@ export function BoardFolder() {
                 className="board-shut"
                 ref={shut}
                 aria-label="Close the board"
-                onClick={() => dialog.current?.close()}
+                onClick={requestClose}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M18 6 6 18M6 6l12 12" />
@@ -138,16 +176,22 @@ export function BoardFolder() {
               </button>
               <div className="board-surface">
                 <header className="board-head">
-                  <h2 id="board-title">the board</h2>
+                  <h2 id="board-title">The board</h2>
                   <p id="board-about">
                     bits of life, on a string
                     <span className="sr-only">
-                      . drag a photo onto the frame to hear its song (or press
-                      it; arrow keys move one).
+                      . drag a photo onto the record in the middle to hear its
+                      song (or press it; press it again to take it off; arrow
+                      keys move one).
                     </span>
                   </p>
                 </header>
-                <Board layout={layout} onMove={move} />
+                <Board
+                  layout={layout}
+                  from={from}
+                  onArrange={setLayout}
+                  onMove={move}
+                />
               </div>
             </div>
           </div>
