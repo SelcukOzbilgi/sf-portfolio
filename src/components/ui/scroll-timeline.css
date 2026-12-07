@@ -1,0 +1,412 @@
+/* ------------------------------------------------------------------ */
+/* the timeline that slides sideways (see ui/scroll-timeline.tsx)      */
+/* ------------------------------------------------------------------ */
+
+/*
+ * as served, and with motion turned down: a plain list down the column, a
+ * cobalt dimension line on its left with a handle at each stop, like the
+ * guides on the front page. the picture, the line along the middle and the
+ * stems only show once it slides.
+ */
+.v2 .st {
+  margin-top: 2.6em;
+}
+
+.v2 .st-period {
+  margin: -0.7em 0 1.1em;
+  color: var(--sample);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.62em;
+  letter-spacing: 0.02em;
+}
+
+.v2 :is(.st-image, .st-axis, .st-stem) {
+  display: none;
+}
+
+.v2 .st-items {
+  position: relative;
+  padding-left: 1.7em;
+}
+
+.v2 .st-items::before {
+  content: "";
+  position: absolute;
+  left: 0.32em;
+  top: 0.55em;
+  bottom: 0.4em;
+  width: 9px;
+  margin-left: -4px;
+  border-block: 1px solid var(--blue);
+  background:
+    linear-gradient(var(--blue), var(--blue)) 50% 0 / 1px 100% no-repeat;
+}
+
+.v2 .st-item {
+  position: relative;
+}
+
+.v2 .st-item + .st-item {
+  margin-top: 1.5em;
+}
+
+.v2 .st-item::before {
+  content: "";
+  position: absolute;
+  left: calc(-1.7em + 0.32em - 4px);
+  top: 0.48em;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--blue);
+  background: #fff;
+}
+
+/* the years, small and heavy, like the coordinates under the name */
+.v2 .st-when {
+  display: block;
+  font-family: var(--font-label), ui-sans-serif, sans-serif;
+  font-weight: 700;
+  font-size: 0.62em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2 .st-note {
+  font-size: 0.9em;
+  margin-top: 0.15em;
+}
+
+/* a made-up stop: pencil grey, its handle an empty dashed frame */
+.v2 .st-item[data-sample] {
+  color: var(--sample);
+}
+
+.v2 .st-item[data-sample]::before {
+  border-style: dashed;
+}
+
+.v2 .st-split {
+  display: block;
+}
+
+/*
+ * until the script takes over, the list waits unseen rather than showing and
+ * then turning into the slide; if the script never comes, it shows anyway
+ */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .v2 .st:not([data-motion]) .st-stick {
+    animation: st-wait 2s step-end both;
+  }
+}
+
+@keyframes st-wait {
+  from {
+    visibility: hidden;
+  }
+}
+
+/*
+ * once the script has armed it (data-motion, "wide" or "narrow", set by
+ * ui/scroll-timeline.tsx from one pair of queries): the section breaks out
+ * of the column into a runway exactly as tall as the box plus the slide; the
+ * box sticks in the middle of the window and the track slides through it
+ * (the box clips it, so the page never scrolls sideways). the track starts
+ * on the column's left edge and ends on its right one; the box lets go the
+ * moment the slide ends, so what follows comes at the usual spacing.
+ */
+.v2.page:has(.st[data-motion]) {
+  overflow-x: clip;
+}
+
+.v2 .st[data-motion] {
+  /* where the first stop starts, the gap between stops (above and below
+     alternate), a stop's width and the room after the last */
+  --lead: 20vw;
+  --step: 22.5vw;
+  --item: 30vw;
+  --tail: 5vw;
+  --axis: 49%;
+  --image: 30vw;
+  --gap: 5vw;
+  /* the box's height, and scroll per pixel of slide */
+  --h: 30vw;
+  --pace: 1;
+  /* the column's left edge from the window's: globals.css makes the column
+     min(632px, 100%) inside the page's 24px sides, centred */
+  --inset: max(24px, 50vw - 316px);
+  --rail: calc(
+    var(--lead) +
+    (var(--n) - 1) *
+    var(--step) +
+    var(--item) +
+    var(--tail)
+  );
+  --travel: max(
+    0px,
+    var(--inset) *
+    2 +
+    var(--image) +
+    var(--gap) +
+    var(--rail) -
+    100vw
+  );
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  /* room after it (it takes in the next section's own 2.6em, the margins
+     collapse): 7rem at a desktop width, 4rem on a phone */
+  margin-bottom: clamp(4rem, 8.75vw, 7.5rem);
+  height: calc(var(--h) + var(--travel) * var(--pace));
+}
+
+.v2 .st[data-motion] .st-stick {
+  position: sticky;
+  /* the middle of the window, but never lower than the section starts on
+     the page (--cap, set by the script) */
+  top: min(max(0px, (100svh - var(--h)) / 2), var(--cap, 100svh));
+  height: var(--h);
+  overflow: clip visible;
+}
+
+.v2 .st[data-motion] .st-track {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  width: max-content;
+  height: 100%;
+  padding-inline: var(--inset);
+  will-change: transform;
+}
+
+.v2 .st[data-motion] .st-image {
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--image);
+  height: 100%;
+  border-radius: 1vw;
+  overflow: hidden;
+}
+
+.v2 .st[data-motion] .st-image img {
+  object-fit: cover;
+}
+
+/* no picture yet: an empty frame, dashed, like the other empty slots */
+.v2 .st[data-motion] .st-image:empty {
+  border: 1px dashed var(--blue);
+}
+
+.v2 .st[data-motion] .st-rail {
+  position: relative;
+  flex: none;
+  height: 100%;
+  width: var(--rail);
+}
+
+.v2.page .st[data-motion] .st-title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--lead) - 3vw);
+  margin: 0;
+  font-size: 3vw;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.v2 .st[data-motion] .st-period {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--lead) + var(--step) - 4vw);
+  margin: 0;
+  font-size: 1.1vw;
+  line-height: 1.3;
+}
+
+/* the line along the middle: a dot where it starts, and one at its tip that
+   rides out with it as it grows */
+.v2 .st[data-motion] .st-axis {
+  position: absolute;
+  top: var(--axis);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  translate: 0 -50%;
+}
+
+.v2 .st[data-motion] .st-axis-dot {
+  flex: none;
+  width: 0.8vw;
+  height: 0.8vw;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.v2 .st[data-motion] .st-line {
+  width: 97%;
+  height: 1px;
+  background: var(--blue);
+}
+
+.v2 .st[data-motion] .st-items {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+}
+
+.v2 .st[data-motion] :is(.st-items, .st-item)::before {
+  content: none;
+}
+
+.v2 .st[data-motion] .st-item {
+  position: absolute;
+  left: calc(var(--lead) + var(--i) * var(--step));
+  display: flex;
+  flex-direction: column;
+  width: var(--item);
+  margin-top: 0;
+  padding-inline: 3vw;
+}
+
+.v2 .st[data-motion] .st-item[data-side="above"] {
+  top: 0;
+  height: var(--axis);
+}
+
+.v2 .st[data-motion] .st-item[data-side="below"] {
+  top: var(--axis);
+  bottom: 0;
+  width: calc(var(--item) - 5vw);
+  justify-content: flex-end;
+}
+
+/* the stem from the line to the words, a dot at the far end */
+.v2 .st[data-motion] .st-stem {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% 0;
+}
+
+.v2 .st[data-motion] .st-item[data-side="below"] .st-stem {
+  flex-direction: column-reverse;
+}
+
+.v2 .st[data-motion] .st-stem-dot {
+  flex: none;
+  width: 1vw;
+  height: 1vw;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.v2 .st[data-motion] .st-stem-line {
+  flex: 1;
+  width: 1px;
+  background: var(--blue);
+  transform-origin: 50% 100%;
+}
+
+.v2 .st[data-motion] .st-item[data-side="below"] .st-stem-line {
+  transform-origin: 50% 0;
+}
+
+.v2 .st[data-motion] .st-text {
+  margin-top: -0.3vw;
+}
+
+.v2 .st[data-motion] .st-when {
+  margin-bottom: 0.6vw;
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 2.5vw;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.v2 .st[data-motion] :is(.st-what, .st-note) {
+  width: 90%;
+  margin-top: 0;
+  font-size: 1.5vw;
+  line-height: 1.15;
+}
+
+.v2 .st[data-motion] .st-note {
+  margin-top: 0.4vw;
+  color: var(--sample);
+}
+
+/* the lines SplitText makes, and the masks they rise out of: blocks, or the
+   rise (a transform) would do nothing */
+.v2 .st[data-motion] :is(.st-ln, .st-ln-mask) {
+  display: block;
+}
+
+/* a phone: the stops and the type much bigger against the narrow window,
+   and a little more scroll for the slide */
+.v2 .st[data-motion="narrow"] {
+  --lead: 55vw;
+  --step: 55vw;
+  --item: 70vw;
+  --tail: 7vw;
+  --image: 85vw;
+  /* just tall enough for a stop above the line and one below, so the box
+     doesn't open with a blank band over the picture */
+  --h: min(120vw, 100svh);
+  --pace: 1.3;
+}
+
+/* the picture up against the top of the box, as the title beside it is */
+.v2 .st[data-motion="narrow"] .st-image {
+  align-self: flex-start;
+  height: 65vw;
+  border-radius: 5vw;
+}
+
+.v2.page .st[data-motion="narrow"] .st-title {
+  width: calc(var(--lead) - 7vw);
+  font-size: 8.5vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-period {
+  font-size: 4.2vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-axis-dot {
+  width: 2vw;
+  height: 2vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-item {
+  padding-inline: 7vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-item[data-side="below"] {
+  width: var(--item);
+}
+
+.v2 .st[data-motion="narrow"] .st-stem-dot {
+  width: 2.4vw;
+  height: 2.4vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-when {
+  margin-bottom: 1.6vw;
+  font-size: 6.4vw;
+}
+
+.v2 .st[data-motion="narrow"] :is(.st-what, .st-note) {
+  font-size: 4.8vw;
+}
+
+.v2 .st[data-motion="narrow"] .st-note {
+  margin-top: 1vw;
+}

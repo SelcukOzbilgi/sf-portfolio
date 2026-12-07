@@ -11,7 +11,6 @@ import {
 import { SocialSign, underline } from "@/components/sketch";
 import { showDate } from "@/content/life";
 import {
-  type Job,
   PARTS,
   type Part,
   type PartKey,
@@ -35,31 +34,6 @@ type SetHover = React.Dispatch<React.SetStateAction<Hover>>;
 
 const pen = (seed: number) =>
   ({ "--pen": underline(seed) }) as React.CSSProperties;
-
-export function JobItem({ job, seed }: { job: Job; seed: number }) {
-  const org = job.url ? (
-    <a className="lnk" href={job.url} target="_blank" rel="noopener noreferrer">
-      <span
-        className="lnk-t"
-        style={{ "--pen": underline(seed) } as React.CSSProperties}
-      >
-        <span className="tx">{job.org}</span>
-      </span>
-    </a>
-  ) : (
-    <span className="tx">{job.org}</span>
-  );
-  return (
-    <li className="job fade" data-sample={job.sample ? "" : undefined}>
-      <span className="years">{job.years}</span>
-      <p>
-        <span className="tx">{job.role} at </span>
-        {org}
-      </p>
-      <p className="tx job-note">{job.note}</p>
-    </li>
-  );
-}
 
 export function WorkItem({
   work,

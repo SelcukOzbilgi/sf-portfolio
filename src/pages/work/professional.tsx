@@ -1,23 +1,29 @@
-import { JobItem, PartPage, Works } from "@/components/work";
-import { COMPANIES, JOBS } from "@/content/work";
+import { ScrollTimeline } from "@/components/ui/scroll-timeline";
+import { PartPage, Works } from "@/components/work";
+import { COMPANIES, MILESTONES, TIMELINE_IMAGE } from "@/content/work";
 
-/* where i've worked, as a timeline, and the companies */
+// "2021 – now": from the first start to today, or to the last one if
+// nothing is still going on
+const year = (start?: string) => start?.slice(0, 4);
+const first = year(MILESTONES.find((m) => m.start)?.start);
+const ongoing = MILESTONES.some(
+  (m) => m.start === undefined || m.when.endsWith("present"),
+);
+const last = year(MILESTONES.findLast((m) => m.start)?.start);
+const PERIOD = first ? `${first} – ${ongoing ? "now" : last}` : undefined;
+
+/* where i've worked, as a timeline that slides by, and the companies */
 export default function Professional() {
   return (
     <PartPage part="professional" previews={COMPANIES}>
       {(setHover) => (
         <>
-          <section className="part" aria-labelledby="jobs">
-            <h2 id="jobs" className="tx fade">
-              Where I've worked
-            </h2>
-            <ol className="timeline">
-              {JOBS.map((job, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: fixed list
-                <JobItem key={i} job={job} seed={23 + i * 7} />
-              ))}
-            </ol>
-          </section>
+          <ScrollTimeline
+            title="Where I've worked"
+            period={PERIOD}
+            stops={MILESTONES}
+            image={TIMELINE_IMAGE}
+          />
           <section className="part" aria-labelledby="companies">
             <h2 id="companies" className="tx fade">
               Companies

@@ -65,6 +65,8 @@ export const PARTS: readonly Part[] = [
 export type Job = {
   /** as it should read, e.g. "2023–2025" or "2024–present" */
   years: string;
+  /** when it started, yyyy or yyyy-mm: what the timeline sorts by */
+  start: string;
   role: string;
   org: string;
   /** one sentence about what you did there */
@@ -75,11 +77,12 @@ export type Job = {
   sample?: boolean;
 };
 
-// newest first
+// any order: the timeline sorts them by start
 export const JOBS: readonly Job[] = [
   // TODO(efe): sample entry, replace with a real one
   {
     years: "2024–present",
+    start: "2024",
     role: "Role title",
     org: "Company Name",
     note: "One sentence about what you did there and what came of it.",
@@ -88,6 +91,7 @@ export const JOBS: readonly Job[] = [
   // TODO(efe): sample entry, replace with a real one
   {
     years: "2023–2024",
+    start: "2023",
     role: "Role title",
     org: "Company Name",
     note: "One sentence about what you did there and what came of it.",
@@ -96,6 +100,7 @@ export const JOBS: readonly Job[] = [
   // TODO(efe): sample entry, replace with a real one
   {
     years: "2021–2023",
+    start: "2021",
     role: "Role title",
     org: "Company Name",
     note: "One sentence about what you did there and what came of it.",
@@ -162,6 +167,53 @@ export type Teaser = { teaser: string };
 
 /** a row in a list of work: a project, or a teaser */
 export type WorkRow = Work | Teaser;
+
+/**
+ * one stop on the professional page's timeline: a job, or a company of his.
+ * `start` is yyyy or yyyy-mm; with none it's where he is now, so it goes last
+ */
+export type Milestone = {
+  when: string;
+  start?: string;
+  title: string;
+  text: string;
+  sample?: boolean;
+};
+
+// TODO(efe): the month (or year) Shuflow started, as `start: "yyyy-mm"`, and
+// `when` to match (e.g. "2025–present"); until then it's simply "Now"
+const SHUFLOW_MILESTONE: Milestone = {
+  when: "Now",
+  title: `${SHUFLOW.role} of ${SHUFLOW.name}`,
+  text: `${SHUFLOW.about}.`,
+};
+
+const byStart = (a: Milestone, b: Milestone) =>
+  a.start === undefined
+    ? b.start === undefined
+      ? 0
+      : 1
+    : b.start === undefined
+      ? -1
+      : a.start.localeCompare(b.start);
+
+/** the jobs and the companies, oldest first, for the professional timeline */
+export const MILESTONES: readonly Milestone[] = [
+  ...JOBS.map(
+    (job): Milestone => ({
+      when: job.years,
+      start: job.start,
+      title: `${job.role} at ${job.org}`,
+      text: job.note,
+      sample: job.sample,
+    }),
+  ),
+  SHUFLOW_MILESTONE,
+].sort(byStart);
+
+/** a picture beside the timeline (public/...), or null for an empty frame */
+// TODO(efe): a photo for the timeline, e.g. /images/work/desk.jpg, with alt text
+export const TIMELINE_IMAGE: { src: string; alt: string } | null = null;
 
 // hackathons: what was built there
 export const HACKATHONS: readonly WorkRow[] = [
