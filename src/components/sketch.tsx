@@ -13,6 +13,8 @@ export const gen = rough.generator();
 const INK = "#141414";
 const PEN = "#9c9c9c"; // the lines under links: pencil, not ink
 const TEA = "#b4501e"; // strong black tea, brewed red
+const SPOON = "#7d838b"; // a steel teaspoon
+const SPOON_BOWL = "#aab0b8";
 
 // node and the browser disagree in the last decimal place of sines and
 // cosines, which is enough to trip react's hydration check; two places is
@@ -374,16 +376,46 @@ export function Case({ seed }: { seed: number }) {
 /*
  * a glass of tea, for the life page: the tulip-waisted glass istanbul drinks
  * it from, on its saucer, tea scribbled in, a wisp of steam above.
+ *
+ * a teaspoon waits out of sight; on the link's hover or focus (or a first
+ * tap) it slides down into the glass and stirs, the tea rings and the steam
+ * lifts (globals.css, "the tea glass"). drawn in this order so the spoon
+ * sits behind the tea and the glass's rim, inside the glass.
  */
 export function Tea({ seed }: { seed: number }) {
   const pen = { seed, roughness: 0.6, stroke: INK, strokeWidth: 1.3 };
+  const steel = { roughness: 0.45, stroke: SPOON, strokeWidth: 0.85 };
   return (
     <svg
-      className="sign ink"
+      className="sign ink tea"
       viewBox="0 0 30 32"
       style={{ width: `${30 / 32}em` }}
       aria-hidden="true"
     >
+      {/* the spoon: a small oval bowl and a long thin handle, drawn upright
+          with the bowl at the origin, then leant against the rim */}
+      <g className="tea-spoon">
+        <g className="tea-stir">
+          <g transform="translate(15 21.6) rotate(14)">
+            <Paths
+              shapes={[
+                gen.line(0, -1.9, 0, -22.4, { ...steel, seed: seed + 7 }),
+                gen.ellipse(0, -22.9, 1.3, 1.9, {
+                  ...steel,
+                  seed: seed + 8,
+                  strokeWidth: 0.7,
+                }),
+                gen.ellipse(0, 0, 2.5, 4, {
+                  ...steel,
+                  seed: seed + 9,
+                  fill: SPOON_BOWL,
+                  fillStyle: "solid",
+                }),
+              ]}
+            />
+          </g>
+        </g>
+      </g>
       <Paths
         shapes={[
           // the tea, up to just under the rim
@@ -400,6 +432,15 @@ export function Tea({ seed }: { seed: number }) {
               hachureAngle: -40,
             },
           ),
+        ]}
+      />
+      {/* rings on the tea while it's stirred */}
+      <g className="tea-rings">
+        <ellipse cx="15" cy="12.6" rx="4.6" ry="0.9" />
+        <ellipse cx="15" cy="12.6" rx="4.6" ry="0.9" />
+      </g>
+      <Paths
+        shapes={[
           // the glass
           gen.path(
             "M8 9 C8.6 14 11.6 15.6 11.6 18 C11.6 21 8 22.6 9 27 M22 9 C21.4 14 18.4 15.6 18.4 18 C18.4 21 22 22.6 21 27",
@@ -408,26 +449,31 @@ export function Tea({ seed }: { seed: number }) {
           gen.line(7.5, 9, 22.5, 9, { ...pen, seed: seed + 3 }),
           // the saucer
           gen.ellipse(15, 28, 25, 3.6, { ...pen, seed: seed + 4 }),
-          // steam
-          gen.curve(
-            [
-              [13, 6.5],
-              [12, 4.5],
-              [13.5, 2.8],
-              [12.5, 1],
-            ],
-            { ...pen, seed: seed + 5, stroke: PEN, strokeWidth: 0.9 },
-          ),
-          gen.curve(
-            [
-              [17, 6.5],
-              [16, 4.8],
-              [17.5, 3],
-            ],
-            { ...pen, seed: seed + 6, stroke: PEN, strokeWidth: 0.9 },
-          ),
         ]}
       />
+      <g className="tea-steam">
+        <Paths
+          shapes={[
+            gen.curve(
+              [
+                [13, 6.5],
+                [12, 4.5],
+                [13.5, 2.8],
+                [12.5, 1],
+              ],
+              { ...pen, seed: seed + 5, stroke: PEN, strokeWidth: 0.9 },
+            ),
+            gen.curve(
+              [
+                [17, 6.5],
+                [16, 4.8],
+                [17.5, 3],
+              ],
+              { ...pen, seed: seed + 6, stroke: PEN, strokeWidth: 0.9 },
+            ),
+          ]}
+        />
+      </g>
     </svg>
   );
 }

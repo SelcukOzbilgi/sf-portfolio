@@ -332,6 +332,27 @@ export default function Home() {
     return () => document.removeEventListener("pointerdown", away);
   }, [fanned]);
 
+  // the tea glass by "slices of life" stirs on hover and focus in css. a
+  // touch has no hover, so there the touch itself starts it, and it plays
+  // while the tap goes straight on to the page (one tap, never held up). a
+  // touch anywhere else, a cancelled touch, or coming back to this page
+  // (the back button, the browser's page cache) puts it back at rest
+  const [stirred, setStirred] = useState(false);
+  const stirRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!stirred) return;
+    const away = (e: PointerEvent) => {
+      if (!stirRef.current?.contains(e.target as Node)) setStirred(false);
+    };
+    const back = () => setStirred(false);
+    document.addEventListener("pointerdown", away);
+    window.addEventListener("pageshow", back);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("pageshow", back);
+    };
+  }, [stirred]);
+
   // whether the socials over "the internet" are out, for aria-expanded. the
   // css opens them (hover, keyboard focus), so this only reads what the css
   // decided, a frame after anything that could change it; while they're out,
@@ -473,6 +494,23 @@ export default function Home() {
           </NextLink>
           <Dock items={l.fan} />
         </span>
+      );
+    }
+    if (l.href.startsWith("/") && l.icon === "tea") {
+      return (
+        <NextLink
+          key={key}
+          ref={stirRef}
+          className="lnk fade"
+          href={l.href}
+          data-stir={stirred ? "" : undefined}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "mouse") setStirred(true);
+          }}
+          onPointerCancel={() => setStirred(false)}
+        >
+          {inner}
+        </NextLink>
       );
     }
     if (l.href.startsWith("/")) {

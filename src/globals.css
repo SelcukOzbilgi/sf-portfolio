@@ -537,6 +537,154 @@ html {
 }
 
 /*
+ * the tea glass by "slices of life" (Tea in components/sketch.tsx). at rest
+ * the spoon is up out of sight. on the link's hover, keyboard focus or a
+ * first tap (data-stir) it slides down into the glass, then stirs in small
+ * rounds while rings spread on the tea and the steam lifts. on the way out
+ * it slides back up from wherever it got to, so a quick in and out just
+ * turns the slide around. with motion turned down the spoon is simply there,
+ * still. lengths here are the drawing's own units.
+ */
+.v2 .tea :is(.tea-spoon, .tea-stir, .tea-rings ellipse, .tea-steam) {
+  transform-box: view-box;
+}
+
+.v2 .tea .tea-spoon {
+  opacity: 0;
+  transform: translate(2.4px, -9.5px);
+}
+
+.v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-spoon {
+  opacity: 1;
+  transform: none;
+}
+
+/* rounds about where the spoon leans on the rim, so the bowl circles low in
+   the glass and the handle sways above it */
+.v2 .tea .tea-stir {
+  transform-origin: 18px 9px;
+}
+
+.v2 .tea .tea-rings ellipse {
+  fill: none;
+  stroke: #7a2c0b;
+  stroke-width: 0.6;
+  opacity: 0;
+  transform-origin: 15px 12.6px;
+}
+
+.v2 .tea .tea-steam {
+  transform-origin: 15px 7px;
+}
+
+/* a mouse's hover only where there is one, so a tap doesn't leave it on */
+@media (hover: hover) {
+  .v2 .lnk:hover .tea .tea-spoon {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2 .tea .tea-spoon {
+    transition:
+      transform 380ms cubic-bezier(0.5, 0, 0.75, 0),
+      opacity 220ms ease 160ms;
+  }
+
+  .v2 .tea .tea-stir {
+    animation: tea-stir 900ms linear infinite paused;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-spoon {
+    transition:
+      transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 140ms ease;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-stir {
+    animation-play-state: running;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-rings ellipse {
+    animation: tea-ring 1.8s ease-out 420ms infinite;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-rings ellipse + ellipse {
+    animation-delay: 1.32s;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-steam {
+    animation: tea-steam 1.6s ease-in-out infinite;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .v2 .lnk:hover .tea .tea-spoon {
+    transition:
+      transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 140ms ease;
+  }
+
+  .v2 .lnk:hover .tea .tea-stir {
+    animation-play-state: running;
+  }
+
+  .v2 .lnk:hover .tea .tea-rings ellipse {
+    animation: tea-ring 1.8s ease-out 420ms infinite;
+  }
+
+  .v2 .lnk:hover .tea .tea-rings ellipse + ellipse {
+    animation-delay: 1.32s;
+  }
+
+  .v2 .lnk:hover .tea .tea-steam {
+    animation: tea-steam 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes tea-stir {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(-1.1px, 0.35px) rotate(-6deg);
+  }
+  50% {
+    transform: translate(0, 0.7px) rotate(0deg);
+  }
+  75% {
+    transform: translate(1.1px, 0.35px) rotate(6deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes tea-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.35, 0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes tea-steam {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  50% {
+    opacity: 0.55;
+    transform: translate(0.4px, -1.4px) skewX(-6deg);
+  }
+}
+
+/*
  * inside a selection: the same cobalt, run through the same texture as the
  * text around it, with drawings turning white like the letters do.
  */
