@@ -337,9 +337,13 @@
   line-height: 1.5;
 }
 
+/* the page under the board: a flat dim with a thin warm paper wash that
+   softens it; no backdrop-filter, so zoom and resize never re-blur the
+   whole page (Round 8o) */
 .v2 dialog.board::backdrop {
-  background: rgb(18 22 28 / 0.34);
-  backdrop-filter: blur(8px);
+  background:
+    linear-gradient(rgb(247 246 242 / 0.22), rgb(247 246 242 / 0.22)),
+    rgb(18 22 28 / 0.4);
 }
 
 .v2 .board-wrap {
@@ -445,9 +449,12 @@
   outline-offset: 3px;
 }
 
-/* where the photos go; they never leave it. motion.ts sets the scale
-   (--s), the record's size (--z) and how wide what's under it is (--uw).
-   its own stacking, so no card ever comes up over the header or the cross */
+/* where the board lays the photos out (they can be put anywhere on the
+   sheet from here). motion.ts sets the scale (--s), the turntable's
+   height (--z) and how wide what's under it is (--uw). its own stacking:
+   the photos come
+   up over the header's words, never over the cross or reset (round 8e,
+   at the end) */
 .v2 .board-area {
   --s: 1;
   --z: 232px;
@@ -457,127 +464,79 @@
   isolation: isolate;
 }
 
-/* the record, in a sunken square frame in the middle */
+/* the turntable in the middle (round 8h): --z is the height of its wooden
+   plinth, and it's 1.2354 times as wide (arrange.ts DECK_ASPECT); its
+   picture runs a little past that box for its soft shadow */
 .v2 .board-zone {
   position: absolute;
   top: calc(50% - 30px);
   left: 50%;
   z-index: 1;
-  width: var(--z);
+  width: calc(var(--z) * 1.2354);
   height: var(--z);
-  border-radius: 22px;
-  background: #eeede7;
-  box-shadow:
-    inset 0 2px 5px rgb(20 20 20 / 0.08),
-    inset 0 0 0 1px rgb(20 20 20 / 0.06),
-    0 1px 0 rgb(255 255 255 / 0.9);
   translate: -50% -50%;
   transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.v2 .board-zone::before {
-  content: "";
-  position: absolute;
-  inset: 9px;
-  border: 1.5px dashed rgb(20 20 20 / 0.16);
-  border-radius: 15px;
-  transition: border-color 0.15s;
+.v2 .board-zone[data-hot] {
+  scale: 1.02;
 }
 
-/* lit up while a photo is held over it */
-.v2 .board-zone::after {
+/* the deck, and its tonearm laid back over the record (the same canvas) */
+.v2 :is(.board-deck, .board-arm) {
+  position: absolute;
+  top: -0.713%;
+  left: -0.577%;
+  width: 105.196%;
+  max-width: none;
+  height: 106.134%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* the record on the platter (motion.ts DISC_X, DISC_Y and DISC: the same
+   circle, which is where a photo is let go to play) */
+.v2 .board-record {
+  position: absolute;
+  top: 0.809%;
+  left: 1.708%;
+  width: 76.878%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* lit up while a photo is held over it: a cobalt ring round the record */
+.v2 .board-record::after {
   content: "";
   position: absolute;
-  inset: -5px;
-  border-radius: 26px;
+  inset: -4px;
+  border-radius: 50%;
   box-shadow:
-    0 0 0 2px rgb(31 79 255 / 0.55),
-    0 0 32px 6px rgb(31 79 255 / 0.18);
+    0 0 0 2px rgb(31 79 255 / 0.6),
+    0 0 30px 6px rgb(31 79 255 / 0.24);
   opacity: 0;
   transition: opacity 0.15s;
   pointer-events: none;
 }
 
-.v2 .board-zone[data-hot] {
-  scale: 1.025;
-}
-
-.v2 .board-zone[data-hot]::before {
-  border-color: rgb(31 79 255 / 0.5);
-}
-
-.v2 .board-zone[data-hot]::after {
+.v2 .board-zone[data-hot] .board-record::after {
   opacity: 1;
 }
 
-.v2 .board-record {
-  position: absolute;
-  inset: 14%;
-  border-radius: 50%;
-  box-shadow: 0 8px 18px -6px rgb(10 12 18 / 0.45);
-  transition:
-    translate 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.v2 .board-zone[data-hot] .board-record {
-  scale: 1.04;
-}
-
-/* with a photo on it, the record slides half out from behind, like a
-   record from its sleeve */
-.v2 .board-zone[data-full] .board-record {
-  translate: 30% 0;
-}
-
-/* grooves, a cobalt label with its hole, and a mark that shows it turning */
+/* it turns while a song plays (33 rpm) and stops where it is otherwise,
+   loading, paused, ended or not found */
 .v2 .board-disc {
-  position: absolute;
-  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  background:
-    radial-gradient(
-      circle,
-      #f7f6f2 0 3.4%,
-      #1f4fff 3.8% 17%,
-      #121317 17.4% 19%,
-      transparent 19.4%
-    ), repeating-radial-gradient(circle, #1b1c20 0 1.4px, #26272d 1.4px 2.8px);
-}
-
-.v2 .board-disc::after {
-  content: "";
-  position: absolute;
-  top: 35%;
-  left: calc(50% - 1px);
-  width: 2px;
-  height: 6%;
-  border-radius: 1px;
-  background: rgb(255 255 255 / 0.75);
-}
-
-.v2 .board-shine {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 20deg,
-    transparent 0 8%,
-    rgb(255 255 255 / 0.16) 13%,
-    transparent 19% 58%,
-    rgb(255 255 255 / 0.1) 63%,
-    transparent 69%
-  );
-}
-
-/* a photo goes on: it turns up to speed and runs down again (there's no
-   song yet); with a song it keeps turning */
-.v2 .board-zone[data-full] .board-disc {
-  animation: board-spin 2.4s cubic-bezier(0.25, 0.6, 0.35, 1) 0.15s 1;
+  pointer-events: none;
+  user-select: none;
+  animation: board-spin 1.8s linear infinite paused;
 }
 
 .v2 .board-zone[data-playing] .board-disc {
-  animation: board-spin 1.8s linear infinite;
+  animation-play-state: running;
 }
 
 @keyframes board-spin {
@@ -630,6 +589,14 @@
   animation: board-now-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* what's playing is a little wider than the words under the record, so
+   the cover, the song, the link and both buttons all fit */
+.v2 .board-now {
+  --pill: min(288px, calc(100vw - 48px));
+  width: var(--pill);
+  margin-inline: calc((var(--uw) - var(--pill)) / 2);
+}
+
 .v2 .board-now[hidden],
 .v2 .board-hint[hidden] {
   display: none;
@@ -640,6 +607,52 @@
     opacity: 0;
     translate: 0 6px;
   }
+}
+
+/* the song's cover, small; the bars sit on it (alone when there's none) */
+.v2 .board-art {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 18px;
+  height: 34px;
+}
+
+.v2 .board-art img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #eeede7;
+  box-shadow: inset 0 0 0 1px rgb(20 20 20 / 0.06);
+}
+
+/* "Listen on Apple Music", small, under the song. it takes 24px of height
+   to press, all of it below the words: none over the song line (a press
+   there isn't a press on the link). 4px of that sits in the pill's bottom
+   padding, so the pill is 4px taller with a link in it */
+.v2 .board-apple {
+  justify-self: start;
+  max-width: 100%;
+  padding-block: 0 8px;
+  margin-block: 0 -4px;
+  overflow: hidden;
+  font-family: var(--font-label), system-ui, sans-serif;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #8a8f96;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgb(138 143 150 / 0.4);
+  text-underline-offset: 2px;
+}
+
+.v2 .board-apple:hover,
+.v2 .board-apple:focus-visible {
+  color: var(--ink);
 }
 
 /* four little bars: still until a song plays */
@@ -688,6 +701,24 @@
   }
 }
 
+/* on a cover: smaller, white, on a little dark patch */
+.v2 .board-art img + .board-eq {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  height: 10px;
+  gap: 1.5px;
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: rgb(15 18 24 / 0.45);
+}
+
+.v2 .board-art img + .board-eq i {
+  width: 2px;
+  height: 10px;
+  background: #fff;
+}
+
 .v2 .board-now-text {
   display: grid;
   flex: 1;
@@ -712,6 +743,75 @@
   font-size: 10.5px;
   line-height: 1.5;
   color: #747a82;
+}
+
+/* the song, and how far into it (once there is one) */
+.v2 .board-now-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2 .board-now-line .board-now-song {
+  flex: 1;
+  min-width: 0;
+}
+
+.v2 .board-now-time {
+  flex: none;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #9a9fa6;
+}
+
+.v2 .board-now:not([data-song]) .board-now-time,
+.v2 .board-now[data-sound="error"] .board-now-time {
+  display: none;
+}
+
+/* a stopped song: start it again from here (44px to press, like the
+   cross beside it, a small blue round play in it) */
+.v2 .board-again {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.v2 .board-again::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: rgb(31 79 255 / 0.1);
+  transition: background-color 0.15s;
+}
+
+.v2 .board-again:hover::before {
+  background: rgb(31 79 255 / 0.18);
+}
+
+.v2 .board-again:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+.v2 .board-again svg {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
 }
 
 /* a 44px place to press, a smaller round cross in it */
@@ -1010,9 +1110,7 @@
   .v2
     :is(
       .board-zone,
-      .board-zone::before,
-      .board-zone::after,
-      .board-record,
+      .board-record::after,
       .board-shut,
       .board-eject::before,
       .pin-card::after,
@@ -1022,12 +1120,80 @@
     transition: none;
   }
 
-  .v2 :is(.board-disc, .board-eq i, .board-now) {
+  .v2 :is(.board-disc, .board-eq i, .board-now),
+  .v2 .board-zone:is([data-full], [data-playing]) .board-disc,
+  .v2 .board-now[data-playing] .board-eq i {
     animation: none;
   }
 
-  .v2 .board-zone[data-hot],
-  .v2 .board-zone[data-hot] .board-record {
+  .v2 .board-zone[data-hot] {
     scale: none;
   }
+}
+
+/* round 8e: a photo goes wherever it's put on the sheet, over the header
+   too. the board sits above the header's words; the cross (z-index 3) and
+   the header's reset stay above the photos */
+.v2 .board-area {
+  z-index: 2;
+}
+
+.v2 .board-head {
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.v2 .board-head h2 {
+  flex-basis: 100%;
+}
+
+/* put every photo back: quiet, beside the line under the title, with a
+   44px target round the word */
+.v2 .board-reset {
+  position: relative;
+  z-index: 4;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0 -14px 4px;
+  padding: 4px 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-style: italic;
+  color: #8b9198;
+  text-decoration: underline dotted rgb(20 20 20 / 0.25);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.15s;
+}
+
+.v2 .board-reset:hover {
+  color: var(--ink);
+}
+
+.v2 .board-reset:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .board-reset {
+    transition: none;
+  }
+}
+
+/* round 8k: the sheet clips, it never scrolls. a photo put partly off its
+   edge makes the content taller, and with overflow: hidden the sheet was
+   still a scroll box (scrollIntoView, focus or find could shift the whole
+   board up by that much, and the 40%-on-the-sheet rule with it). clip
+   keeps the paper fixed: what's on the sheet is what's on screen */
+.v2 .board-sheet {
+  overflow: clip;
 }

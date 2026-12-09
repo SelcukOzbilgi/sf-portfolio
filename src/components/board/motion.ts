@@ -1,16 +1,15 @@
 import {
   arrange,
-  CAPTION,
+  DECK_ASPECT,
   type End,
   isNarrow,
   type Layout,
+  type Places,
   placeOf,
   scaleFor,
   sizeOf,
-  spotAt,
   type Tie,
   tiesFor,
-  UNDER,
   underWidth,
   ZONE_LIFT,
   zoneSize,
@@ -23,13 +22,17 @@ import type { Pinned } from "@/content/board";
  * belong and swings the strings between them, and writes the result
  * straight onto the page (transforms, and the strings' paths).
  *
- * a photo that's picked up grows a little and leans into the way it's
- * going; let go, it slides on with what speed it had, slows, bounces softly
- * off the board's edges and settles. dropped on the record it springs into
- * place there. each string is a short chain of points with a little slack,
- * pulled down and tied at both ends to the edges of what it joins, so it
- * sags, trails and swings as they move. with reduced motion nothing slides,
- * leans or swings: things are simply where they're put.
+ * a photo goes exactly where it's put: picked up it grows a little and
+ * leans into the way it's going; let go, it stays right there (anywhere on
+ * the sheet, over the header or another photo, as long as some of it is
+ * still on the sheet) and only its lean and size settle. the record is the
+ * one place that does anything: a photo let go with its middle over the
+ * disc springs onto it and plays, and when it comes off again (ejected, or
+ * another one put on) it goes back to where it was before. each string is
+ * a short chain of points with a little slack, pulled down and tied at both
+ * ends to the edges of what it joins, so it sags, trails and swings as they
+ * move. with reduced motion nothing leans, springs or swings: things are
+ * simply where they're put.
  */
 
 const STEP = 1 / 120; // seconds, per step of the springs and strings
@@ -39,10 +42,18 @@ const SLACK = 1.045; // a string is this much longer than the gap it spans
 const LIFT = 1.045; // a photo, picked up
 const LEAN = 0.011; // degrees of lean per px/s
 const MAX_LEAN = 10;
-const FRICTION = 6.5; // per second, sliding after it's let go
-const BOUNCE = 0.42; // what's left of the speed off an edge
-const MAX_FLING = 1500; // px/s
 const PIN_IN = 5; // a string's pin sits this far inside the card's edge
+/** how much of a photo has to stay on the sheet (of its area) */
+const SHOWN = 0.4;
+/** the record on the turntable's platter, in turntable heights (z) from the
+ * turntable's middle: a little left of it, and its radius (board.css
+ * .board-record, measured off public/board/deck.webp) */
+const DISC_X = -0.1217;
+const DISC_Y = -0.0171;
+const DISC = 0.4749;
+/** a photo on the record reaches this far out on it (corner to corner), so
+ * a ring of the record shows round it and the tonearm stays clear */
+const ON_DISC = 0.64;
 
 type Body = {
   el: HTMLElement;
@@ -62,10 +73,13 @@ type Body = {
   ty: number;
   trot: number;
   tsc: number;
-  mode: "rest" | "drag" | "glide";
+  mode: "rest" | "drag";
   wait: number; // ms, on the way in, before it heads for its place
+  // where the board put it (0–1 of the room it has), until it's moved
   fx: number;
   fy: number;
+  /** where it was put by hand: its middle, 0–1 across and down the sheet */
+  own: { x: number; y: number } | null;
   shown: string;
 };
 
@@ -89,13 +103,15 @@ export type MotionOpts = {
   pins: SVGSVGElement;
   board: readonly Pinned[];
   layout: Layout | null;
+  /** where photos were put by hand before (they go back there) */
+  places: Places;
   /** where the board came out of (the folder), in window pixels */
   from: { x: number; y: number } | null;
   reduced: boolean;
-  /** laid out for the first time */
+  /** laid out afresh (the first time, or reset) */
   onArrange: (layout: Layout) => void;
-  /** a card came to rest somewhere new */
-  onMove: (id: string, fx: number, fy: number) => void;
+  /** a card was put somewhere new: its middle, 0–1 of the sheet */
+  onMove: (id: string, x: number, y: number) => void;
   /** a card was dropped on the record (or dragged off it: null) */
   onDrop: (id: string | null) => void;
 };
@@ -116,14 +132,40 @@ function spring(
   return [x + nv * STEP, nv];
 }
 
+/** the board's scale for a room this size (it tries a few layouts to find
+ * it, so each size is worked out once and kept) */
+const scales = new Map<string, number>();
+function scaleOf(w: number, h: number, pins: readonly Pinned[]) {
+  const key = `${w}x${h}`;
+  let k = scales.get(key);
+  if (k === undefined) {
+    k = scaleFor(w, h, pins);
+    if (scales.size > 64) scales.clear();
+    scales.set(key, k);
+  }
+  return k;
+}
+
+/** how much of a span of half-width `half` about `c` lies within 0..size */
+const within = (c: number, half: number, size: number) =>
+  clamp((Math.min(c + half, size) - Math.max(c - half, 0)) / (2 * half), 0, 1);
+
 export function createMotion(o: MotionOpts) {
+  // the sheet the board is on (the area sits inside it, below the header)
+  const sheet = o.area.parentElement ?? o.area;
   let w = 0;
   let h = 0;
+  let sw = 0;
+  let sh = 0;
+  let ax = 0;
+  let ay = 0;
   let k = 1;
   let z = 0; // the record's frame, px
   let zx = 0;
   let zy = 0;
   let raf = 0;
+  // a resize waiting for the next frame (one per frame, however many come)
+  let sized = 0;
   let last = 0;
   let acc = 0;
   let placed = -1;
@@ -141,8 +183,6 @@ export function createMotion(o: MotionOpts) {
     top: 0,
     moved: false,
     wasPlaced: false,
-    // caught mid-slide: letting go counts as a drag, not a press
-    caught: false,
     touch: false,
     samples: [] as { t: number; x: number; y: number }[],
   };
@@ -169,6 +209,7 @@ export function createMotion(o: MotionOpts) {
     wait: 0,
     fx: 0.5,
     fy: 0.5,
+    own: null,
     shown: "",
   }));
 
@@ -176,7 +217,13 @@ export function createMotion(o: MotionOpts) {
   const measure = () => {
     w = o.area.clientWidth;
     h = o.area.clientHeight;
-    k = scaleFor(w, h, o.board);
+    // (layout sizes, not the box on screen: the sheet may still be
+    // scaling in)
+    sw = sheet.clientWidth;
+    sh = sheet.clientHeight;
+    ax = sheet === o.area ? 0 : o.area.offsetLeft;
+    ay = sheet === o.area ? 0 : o.area.offsetTop;
+    k = scaleOf(w, h, o.board);
     z = zoneSize(k);
     zx = w / 2;
     zy = h / 2 - ZONE_LIFT;
@@ -192,18 +239,57 @@ export function createMotion(o: MotionOpts) {
     });
   };
 
-  const home = (b: Body) =>
+  /**
+   * a card's middle, kept so that enough of it is on the sheet: as is if
+   * it already is, otherwise moved straight towards where all of it would
+   * be, just far enough (so it never jumps as it's carried along an edge)
+   */
+  const keepIn = (b: Body, x: number, y: number): [number, number] => {
+    const hw = b.cw / 2;
+    const hh = b.ch / 2;
+    const sx = ax + x;
+    const sy = ay + y;
+    const seen = (px: number, py: number) =>
+      within(px, hw, sw) * within(py, hh, sh);
+    if (seen(sx, sy) >= SHOWN) return [x, y];
+    const qx = sw > b.cw ? clamp(sx, hw, sw - hw) : sw / 2;
+    const qy = sh > b.ch ? clamp(sy, hh, sh - hh) : sh / 2;
+    let lo = 0;
+    let hi = 1;
+    for (let n = 0; n < 24; n++) {
+      const t = (lo + hi) / 2;
+      if (seen(sx + (qx - sx) * t, sy + (qy - sy) * t) >= SHOWN) hi = t;
+      else lo = t;
+    }
+    return [sx + (qx - sx) * hi - ax, sy + (qy - sy) * hi - ay];
+  };
+
+  /** a point on the board, as 0–1 of the sheet (and back) */
+  const toSheet = (x: number, y: number) => ({
+    x: (ax + x) / Math.max(1, sw),
+    y: (ay + y) / Math.max(1, sh),
+  });
+
+  /** where the board itself would put a card */
+  const laid = (b: Body) =>
     placeOf({ fx: b.fx, fy: b.fy, r: 0 }, w, h, b.cw, b.ch);
+
+  /** where a card belongs off the record: where it was put, or laid */
+  const home = (b: Body): [number, number] =>
+    b.own ? keepIn(b, b.own.x * sw - ax, b.own.y * sh - ay) : laid(b);
+
   /** how small a photo gets to sit on the record */
-  const fit = (b: Body) => (z * 0.78) / Math.max(b.cw, b.ch);
-  const inZone = (x: number, y: number) =>
-    Math.abs(x - zx) < z * 0.62 && Math.abs(y - zy) < z * 0.62;
+  const fit = (b: Body) =>
+    (2 * ON_DISC * DISC * z) / Math.max(1, Math.hypot(b.cw, b.ch));
+  /** over the record on the turntable (the wood round it doesn't count) */
+  const onDisc = (x: number, y: number) =>
+    Math.hypot(x - (zx + z * DISC_X), y - (zy + z * DISC_Y)) <= z * DISC;
 
   /** where each card is headed, now (its place, or the record) */
   const aim = (b: Body, i: number) => {
     if (i === placed) {
-      b.tx = zx - z * 0.12;
-      b.ty = zy;
+      b.tx = zx + z * DISC_X;
+      b.ty = zy + z * DISC_Y;
       b.tsc = fit(b);
       b.trot = -2;
     } else {
@@ -251,9 +337,12 @@ export function createMotion(o: MotionOpts) {
     const cb = centre(b);
     const at = (e: End, toward: [number, number]): [number, number] => {
       if (e !== "zone") return edge(bodies[e], toward[0], toward[1]);
+      // (on the edge of the turntable's wood, which is wider than tall)
       const dx = toward[0] - zx;
       const dy = toward[1] - zy;
-      const t = z / 2 / Math.max(Math.abs(dx), Math.abs(dy), 1e-6);
+      const hw = (z * DECK_ASPECT) / 2 - PIN_IN;
+      const hh = z / 2 - PIN_IN;
+      const t = 1 / Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh, 1e-6);
       return [zx + dx * t, zy + dy * t];
     };
     const pa = at(a, cb);
@@ -263,12 +352,12 @@ export function createMotion(o: MotionOpts) {
 
   /** a string laid out hanging, at rest */
   const seed = (r: Rope) => {
-    const [ax, ay, bx, by] = ends(r.tie);
-    const sag = Math.min(40, Math.hypot(bx - ax, by - ay) * 0.12);
+    const [ax0, ay0, bx, by] = ends(r.tie);
+    const sag = Math.min(40, Math.hypot(bx - ax0, by - ay0) * 0.12);
     for (let j = 0; j < POINTS; j++) {
       const t = j / (POINTS - 1);
-      const x = ax + (bx - ax) * t;
-      const y = ay + (by - ay) * t + Math.sin(Math.PI * t) * sag;
+      const x = ax0 + (bx - ax0) * t;
+      const y = ay0 + (by - ay0) * t + Math.sin(Math.PI * t) * sag;
       r.p[j * 2] = x;
       r.p[j * 2 + 1] = y;
       r.q[j * 2] = x;
@@ -280,15 +369,15 @@ export function createMotion(o: MotionOpts) {
   const swing = () => {
     let most = 0;
     for (const r of ropes) {
-      const [ax, ay, bx, by] = ends(r.tie);
+      const [ax0, ay0, bx, by] = ends(r.tie);
       const { p, q } = r;
       const n = POINTS - 1;
-      p[0] = ax;
-      p[1] = ay;
+      p[0] = ax0;
+      p[1] = ay0;
       p[n * 2] = bx;
       p[n * 2 + 1] = by;
-      q[0] = ax;
-      q[1] = ay;
+      q[0] = ax0;
+      q[1] = ay0;
       q[n * 2] = bx;
       q[n * 2 + 1] = by;
       for (let j = 1; j < n; j++) {
@@ -303,7 +392,7 @@ export function createMotion(o: MotionOpts) {
         most = Math.max(most, Math.abs(vx), Math.abs(vy));
       }
       // only pulled, never pushed: a string, not a stick
-      const seg = (Math.hypot(bx - ax, by - ay) * SLACK + 4) / n;
+      const seg = (Math.hypot(bx - ax0, by - ay0) * SLACK + 4) / n;
       for (let round = 0; round < 12; round++) {
         for (let j = 0; j < n; j++) {
           const dx = p[j * 2 + 2] - p[j * 2];
@@ -327,12 +416,12 @@ export function createMotion(o: MotionOpts) {
 
   /** a still string for reduced motion: a plain curve, hanging a little */
   const hang = (r: Rope) => {
-    const [ax, ay, bx, by] = ends(r.tie);
-    const sag = Math.min(36, Math.hypot(bx - ax, by - ay) * 0.1);
+    const [ax0, ay0, bx, by] = ends(r.tie);
+    const sag = Math.min(36, Math.hypot(bx - ax0, by - ay0) * 0.1);
     for (let j = 0; j < POINTS; j++) {
       const t = j / (POINTS - 1);
-      r.p[j * 2] = ax + (bx - ax) * t;
-      r.p[j * 2 + 1] = ay + (by - ay) * t + 4 * t * (1 - t) * sag;
+      r.p[j * 2] = ax0 + (bx - ax0) * t;
+      r.p[j * 2 + 1] = ay0 + (by - ay0) * t + 4 * t * (1 - t) * sag;
     }
   };
 
@@ -357,75 +446,12 @@ export function createMotion(o: MotionOpts) {
       const recent = drag.samples.at(-1);
       if (recent && performance.now() - recent.t > 60) b.vx *= 0.82;
       b.trot = b.base + clamp(b.vx * LEAN, -MAX_LEAN, MAX_LEAN);
-    } else if (b.mode === "glide") {
-      const f = Math.exp(-FRICTION * STEP);
-      b.vx *= f;
-      b.vy *= f;
-      b.x += b.vx * STEP;
-      b.y += b.vy * STEP;
-      // soft bounces off the board's edges (its caption stays in too)
-      const hw = (b.cw * b.sc) / 2;
-      const hh = (b.ch * b.sc) / 2;
-      if (b.x < hw || b.x > w - hw) {
-        b.x = clamp(b.x, hw, w - hw);
-        b.vx *= -BOUNCE;
-      }
-      if (b.y < hh || b.y > h - hh - CAPTION) {
-        b.y = clamp(b.y, hh, h - hh - CAPTION);
-        b.vy *= -BOUNCE;
-      }
-      b.trot = b.base + clamp(b.vx * LEAN * 0.6, -MAX_LEAN, MAX_LEAN);
-      if (Math.hypot(b.vx, b.vy) < 24) settle(b);
     } else {
       [b.x, b.vx] = spring(b.x, b.vx, b.tx, 260, 26);
       [b.y, b.vy] = spring(b.y, b.vy, b.ty, 260, 26);
     }
     [b.rot, b.vr] = spring(b.rot, b.vr, b.trot, 260, 19);
     [b.sc, b.vs] = spring(b.sc, b.vs, b.tsc, 420, 24);
-  };
-
-  /** the record (and what's under it) keeps itself clear: a card left on
-   * it is moved off, the shortest way that keeps it on the board */
-  const clear = (b: Body, x: number, y: number): [number, number] => {
-    const m = 14;
-    const uw = underWidth(w);
-    const hw = b.cw / 2 + m;
-    const top = b.ch / 2 + m;
-    const bot = b.ch / 2 + CAPTION + m;
-    const l = zx - Math.max(z / 2, uw / 2) - hw;
-    const r = zx + Math.max(z * 0.8, uw / 2) + hw;
-    const t = zy - z / 2 - bot;
-    const btm = zy + z / 2 + UNDER + top;
-    if (x <= l || x >= r || y <= t || y >= btm) return [x, y];
-    const ways: [number, number, number][] = [
-      [x - l, l, y],
-      [r - x, r, y],
-      [y - t, x, t],
-      [btm - y, x, btm],
-    ];
-    const fits = ways.filter(
-      ([, nx, ny]) =>
-        nx >= b.cw / 2 &&
-        nx <= w - b.cw / 2 &&
-        ny >= b.ch / 2 &&
-        ny <= h - b.ch / 2 - CAPTION,
-    );
-    const [, nx, ny] = (fits.length ? fits : ways).sort(
-      (u, v) => u[0] - v[0],
-    )[0];
-    return [nx, ny];
-  };
-
-  /** a card that has slid to a stop: that's its place now */
-  const settle = (b: Body, keep = false) => {
-    b.mode = "rest";
-    const [x, y] = keep ? [b.x, b.y] : clear(b, b.x, b.y);
-    const s = spotAt(x, y, w, h, b.cw, b.ch);
-    b.fx = s.fx;
-    b.fy = s.fy;
-    const i = bodies.indexOf(b);
-    aim(b, i);
-    o.onMove(b.id, s.fx, s.fy);
   };
 
   const still = (b: Body) =>
@@ -525,28 +551,29 @@ export function createMotion(o: MotionOpts) {
     render();
   };
 
-  const start = () => {
-    measure();
-    if (!o.layout) {
-      layout = arrange(w, h, k, o.board);
-      o.onArrange(layout);
-    }
+  /** the board's own spots (and tilts) for every card */
+  const lay = () => {
     bodies.forEach((b) => {
       const spot = layout[b.id] ?? { fx: 0.5, fy: 0.5, r: 0 };
       b.fx = spot.fx;
       b.fy = spot.fy;
       b.base = spot.r;
     });
+  };
+
+  /** the strings, by where the board itself puts the cards (so the same
+   * photos are always tied together, wherever they've been put since) */
+  const tie = () => {
     const ties = tiesFor(
-      bodies.map((b) => home(b)),
+      bodies.map((b) => laid(b)),
       w,
       h,
       isNarrow(w, h, k),
     );
     const paths = [...o.strings.querySelectorAll("path")];
     const dots = [...o.pins.querySelectorAll("circle")];
-    ropes = ties.slice(0, paths.length).map((tie, n) => ({
-      tie,
+    ropes = ties.slice(0, paths.length).map((t, n) => ({
+      tie: t,
       p: new Float64Array(POINTS * 2),
       q: new Float64Array(POINTS * 2),
       path: paths[n],
@@ -562,8 +589,22 @@ export function createMotion(o: MotionOpts) {
     dots.forEach((el, n) => {
       el.setAttribute("display", n < ropes.length * 2 ? "inline" : "none");
     });
-    restack();
     tidy();
+  };
+
+  const start = () => {
+    measure();
+    if (!o.layout) {
+      layout = arrange(w, h, k, o.board);
+      o.onArrange(layout);
+    }
+    lay();
+    bodies.forEach((b) => {
+      const at = o.places[b.id];
+      b.own = at ? { x: at.x, y: at.y } : null;
+    });
+    tie();
+    restack();
     snap();
     if (o.from && !o.reduced) {
       // out of the folder, one after another
@@ -592,12 +633,12 @@ export function createMotion(o: MotionOpts) {
 
   /** with a photo on the record, the record's own string to it, or to a
    * photo already tied to it, would run beside another: those hide */
-  const tidy = () => {
+  function tidy() {
     const near = new Set<End>();
     if (placed >= 0)
-      for (const { tie } of ropes) {
-        if (tie[0] === placed) near.add(tie[1]);
-        if (tie[1] === placed) near.add(tie[0]);
+      for (const { tie: t } of ropes) {
+        if (t[0] === placed) near.add(t[1]);
+        if (t[1] === placed) near.add(t[0]);
       }
     for (const r of ropes) {
       const [a, c] = r.tie;
@@ -611,6 +652,18 @@ export function createMotion(o: MotionOpts) {
       r.a?.setAttribute("display", show);
       r.b?.setAttribute("display", show);
     }
+  }
+
+  /** card i is now where it is, by hand: keep it, and say so */
+  const keep = (b: Body, i: number) => {
+    b.own = toSheet(b.x, b.y);
+    b.mode = "rest";
+    b.vx = b.vy = 0;
+    aim(b, i);
+    // exactly where it was let go (not a hair off, after the round trip)
+    b.tx = b.x;
+    b.ty = b.y;
+    o.onMove(b.id, b.own.x, b.own.y);
   };
 
   /** the pointer, in the board's own pixels */
@@ -619,15 +672,33 @@ export function createMotion(o: MotionOpts) {
     e.clientY - drag.top,
   ];
 
+  // the paper the sheet is drawn on never scrolls (board.css: overflow
+  // clip). where clip isn't supported (Safari 15 and older), tabbing to a
+  // photo that sticks out, or scrollIntoView, would scroll it and shift the
+  // whole board: it's put straight back, for as long as the board is open
+  const paper = sheet.parentElement;
+  const unscroll = () => {
+    if (paper && (paper.scrollTop || paper.scrollLeft)) paper.scrollTo(0, 0);
+  };
+  paper?.addEventListener("scroll", unscroll, { passive: true });
+
   start();
 
   return {
-    /** the window (or the board) changed size */
+    /** the window (or the board) changed size: dealt with once, on the
+     * next frame, however many times it's said meanwhile (a zoom says it
+     * a lot); the cards jump straight to their places, nothing animates */
     resize() {
-      const was = [w, h];
-      measure();
-      if (was[0] === w && was[1] === h) return;
-      snap();
+      if (sized || gone) return;
+      sized = requestAnimationFrame(() => {
+        sized = 0;
+        if (gone) return;
+        const was = [w, h, sw, sh];
+        measure();
+        if (was[0] === w && was[1] === h && was[2] === sw && was[3] === sh)
+          return;
+        snap();
+      });
     },
 
     /** a card to the front */
@@ -651,18 +722,29 @@ export function createMotion(o: MotionOpts) {
       kick();
     },
 
+    /** every photo back where the board itself puts them, laid out afresh
+     * for the room there is now (one on the record stays on it) */
+    reset() {
+      measure();
+      layout = arrange(w, h, k, o.board);
+      o.onArrange(layout);
+      lay();
+      for (const b of bodies) b.own = null;
+      tie();
+      bodies.forEach((b, i) => {
+        if (b.mode !== "drag") aim(b, i);
+      });
+      ropes.forEach(seed);
+      kick();
+    },
+
     /** returns false if another pointer is already carrying a card */
     grab(i: number, e: PointerEvent) {
       if (!e.isPrimary || drag.i >= 0) return false;
       const b = bodies[i];
-      // caught mid-slide: it stops where it is
-      drag.caught = b.mode === "glide";
-      if (drag.caught) {
-        b.vx = b.vy = 0;
-        b.mode = "rest";
-        b.tx = b.x;
-        b.ty = b.y;
-      }
+      // (the paper never stays scrolled: see unscroll; and once more here,
+      // so the sheet's own box is what's on screen)
+      unscroll();
       const box = o.area.getBoundingClientRect();
       drag.left = box.left;
       drag.top = box.top;
@@ -698,15 +780,14 @@ export function createMotion(o: MotionOpts) {
       }
       const prev = drag.samples.at(-1) ?? first;
       const dt = Math.max(1, e.timeStamp - prev.t) / 1000;
-      // how fast, smoothed a little
+      // how fast, smoothed a little (for its lean)
       b.vx += ((px - prev.x) / dt - b.vx) * 0.35;
       b.vy += ((py - prev.y) / dt - b.vy) * 0.35;
-      b.x = clamp(px - drag.offX, 0, w);
-      b.y = clamp(py - drag.offY, 0, h);
+      [b.x, b.y] = keepIn(b, px - drag.offX, py - drag.offY);
       drag.samples.push({ t: e.timeStamp, x: px, y: py });
       while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100)
         drag.samples.shift();
-      const over = inZone(b.x, b.y);
+      const over = onDisc(b.x, b.y);
       o.zone.toggleAttribute("data-hot", over);
       // its caption gives way to the record's words while it's over it
       b.el.toggleAttribute("data-over", over);
@@ -723,16 +804,7 @@ export function createMotion(o: MotionOpts) {
       drag.pointer = -1;
       if (!drag.moved) {
         restack();
-        // a slide stopped by a press: it stays there, and isn't played
-        if (!drag.caught) return false;
-        // stopped over the record: that's a drop; anywhere else it stays
-        // just where it was stopped
-        if (inZone(b.x, b.y) && i !== placed) {
-          o.onDrop(b.id);
-          aim(b, i);
-        } else settle(b, true);
-        kick();
-        return true;
+        return false;
       }
       delete b.el.dataset.lifted;
       delete b.el.dataset.over;
@@ -740,15 +812,16 @@ export function createMotion(o: MotionOpts) {
       o.zone.removeAttribute("data-hot");
       restack();
       if (cancelled) {
-        // the browser took the pointer: back to where it was
+        // the browser took the pointer (it wasn't let go): back to where
+        // it was picked up from
         b.mode = "rest";
         b.vx = b.vy = 0;
         aim(b, i);
         kick();
         return true;
       }
-      const over = inZone(b.x, b.y);
-      if (over) {
+      if (onDisc(b.x, b.y)) {
+        // onto the record (where it was before is still its place)
         b.mode = "rest";
         b.vx *= 0.3;
         b.vy *= 0.3;
@@ -758,62 +831,39 @@ export function createMotion(o: MotionOpts) {
         kick();
         return true;
       }
-      // how fast it was going over the last moment (nothing, if the
-      // pointer had stopped)
-      const s = drag.samples;
-      const end = s.at(-1);
-      const begin = s[0];
-      let vx = 0;
-      let vy = 0;
-      if (end && begin && e.timeStamp - end.t < 60 && end.t > begin.t) {
-        const dt = (end.t - begin.t) / 1000;
-        vx = (end.x - begin.x) / dt;
-        vy = (end.y - begin.y) / dt;
-        const v = Math.hypot(vx, vy);
-        if (v > MAX_FLING) {
-          vx *= MAX_FLING / v;
-          vy *= MAX_FLING / v;
-        }
-      }
       if (drag.wasPlaced) {
         // off the record: it stays where it's dropped
         placed = -1;
         tidy();
         o.onDrop(null);
       }
-      b.tsc = 1;
-      if (o.reduced) {
-        settle(b);
-      } else {
-        b.vx = vx;
-        b.vy = vy;
-        b.mode = "glide";
-      }
+      // anywhere else: right there, only its lean and size settle
+      keep(b, i);
       kick();
       return true;
     },
 
-    /** an arrow key: the card a few px over */
+    /** an arrow key: the card a few px over (anywhere, like a drag) */
     nudge(i: number, dx: number, dy: number) {
       if (i === placed) return;
       const b = bodies[i];
       const [x, y] = home(b);
-      // (not onto the record: it moves round it)
-      const [nx, ny] = clear(b, x + dx, y + dy);
-      const s = spotAt(nx, ny, w, h, b.cw, b.ch);
-      b.fx = s.fx;
-      b.fy = s.fy;
+      const [nx, ny] = keepIn(b, x + dx, y + dy);
+      b.own = toSheet(nx, ny);
       b.mode = "rest";
       aim(b, i);
       raise(i);
-      o.onMove(b.id, s.fx, s.fy);
+      o.onMove(b.id, b.own.x, b.own.y);
       kick();
     },
 
     destroy() {
       gone = true;
+      paper?.removeEventListener("scroll", unscroll);
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(sized);
       raf = 0;
+      sized = 0;
     },
   };
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Board, type Layout } from "@/components/board/board";
+import { Board, type Layout, type Places } from "@/components/board/board";
 import GlassFolder, {
   type FolderFile,
 } from "@/components/ui/glass-folder-cards";
 import { BOARD } from "@/content/board";
+import { setPageCovered } from "@/utils/covered";
 
 /*
  * a glass folder beside the slices on the life page, with a few photos
@@ -14,13 +15,48 @@ import { BOARD } from "@/content/board";
  * folder afterwards.
  *
  * the board itself is only put together once it's opened, so the page loads
- * nothing for it but the folder. where each photo was left is kept for as
- * long as the page is; until one is moved, they're laid out afresh for the
- * window each time. closing it (the cross, escape, or outside) fades it
- * away first, unless motion is reduced.
+ * nothing for it but the folder. where each photo was put by hand is kept
+ * (as a share of the sheet, so a resize keeps it) for the rest of the tab's
+ * session, closed and opened again or reloaded; until one is moved, they're
+ * laid out afresh for the window each time. the header's "reset" forgets
+ * them. closing it (the cross, escape, or outside) fades it away first,
+ * unless motion is reduced.
  */
 
 const CLOSE_MS = 260;
+const KEPT = "life-board-places";
+
+/** where photos were put by hand, from this tab's session (or none) */
+function readPlaces(): Places {
+  try {
+    const raw = JSON.parse(window.sessionStorage.getItem(KEPT) ?? "{}");
+    const out: Places = {};
+    if (raw && typeof raw === "object")
+      for (const [id, at] of Object.entries(raw as Record<string, unknown>)) {
+        const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown };
+        if (
+          typeof x === "number" &&
+          typeof y === "number" &&
+          Number.isFinite(x) &&
+          Number.isFinite(y)
+        )
+          out[id] = { x, y };
+      }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function savePlaces(places: Places) {
+  try {
+    if (Object.keys(places).length)
+      window.sessionStorage.setItem(KEPT, JSON.stringify(places));
+    else window.sessionStorage.removeItem(KEPT);
+  } catch {
+    // storage off or full: they're still kept while the page is open
+  }
+}
 
 // the three photos tucked in it: pale washes in the first board photos'
 // colours, until the board has real photos (TODO(efe): or pass `image`)
@@ -43,8 +79,11 @@ const TUCKED: FolderFile[] = BOARD.slice(0, 3).map((pin) => ({
 export function BoardFolder() {
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [moved, setMoved] = useState(false);
+  const [places, setPlaces] = useState<Places>({});
+  const [reset, setReset] = useState(0);
   const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
+  // it's fading away (its song stops the moment that starts)
+  const [closing, setClosing] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const shut = useRef<HTMLButtonElement>(null);
@@ -54,7 +93,9 @@ export function BoardFolder() {
     const r = wrap.current?.querySelector(".gf-root")?.getBoundingClientRect();
     setFrom(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
     // laid out afresh for this window, unless one has been moved
-    if (!moved) setLayout(null);
+    const kept = readPlaces();
+    setPlaces(kept);
+    if (!Object.keys(kept).length) setLayout(null);
     setOpen(true);
   };
 
@@ -68,6 +109,7 @@ export function BoardFolder() {
       return;
     }
     d.dataset.closing = "";
+    setClosing(true);
     // nothing on it answers while it fades (it unmounts when it's shut)
     d.querySelector(".board-wrap")?.setAttribute("inert", "");
     shutting.current = window.setTimeout(() => {
@@ -76,7 +118,8 @@ export function BoardFolder() {
     }, CLOSE_MS);
   };
 
-  // showModal once the board is in the dialog; the page stops scrolling
+  // showModal once the board is in the dialog; the page stops scrolling,
+  // and its own loops (the surfer, the globe) rest under it (utils/covered)
   useEffect(() => {
     const d = dialog.current;
     if (!open || !d) return;
@@ -85,8 +128,10 @@ export function BoardFolder() {
     const root = document.documentElement;
     const was = root.style.overflow;
     root.style.overflow = "hidden";
+    setPageCovered(true);
     return () => {
       root.style.overflow = was;
+      setPageCovered(false);
     };
   }, [open]);
 
@@ -113,13 +158,21 @@ export function BoardFolder() {
     window.clearTimeout(shutting.current);
     shutting.current = 0;
     if (dialog.current) delete dialog.current.dataset.closing;
+    setClosing(false);
     setOpen(false);
     hit()?.focus();
   };
 
-  const move = (id: string, fx: number, fy: number) => {
-    setMoved(true);
-    setLayout((was) => (was ? { ...was, [id]: { ...was[id], fx, fy } } : was));
+  const move = (id: string, x: number, y: number) => {
+    setPlaces((was) => ({ ...was, [id]: { x, y } }));
+    savePlaces({ ...readPlaces(), [id]: { x, y } });
+  };
+
+  // every photo back where the board lays it out (Board does the moving)
+  const resetBoard = () => {
+    setPlaces({});
+    savePlaces({});
+    setReset((n) => n + 1);
   };
 
   return (
@@ -185,10 +238,21 @@ export function BoardFolder() {
                       keys move one).
                     </span>
                   </p>
+                  <button
+                    type="button"
+                    className="board-reset"
+                    aria-label="Reset the photos to where they started"
+                    onClick={resetBoard}
+                  >
+                    reset
+                  </button>
                 </header>
                 <Board
                   layout={layout}
+                  places={places}
+                  reset={reset}
                   from={from}
+                  closing={closing}
                   onArrange={setLayout}
                   onMove={move}
                 />

@@ -14,6 +14,13 @@ import type { Pinned } from "@/content/board";
 /** where a card sits: 0–1 across and down the room it has, and its tilt */
 export type Spot = { fx: number; fy: number; r: number };
 export type Layout = Record<string, Spot>;
+/**
+ * where photos were put by hand, by id: each one's middle, 0–1 across and
+ * down the whole sheet (so a resize keeps it in the same part of it). not
+ * kept to the room the board has: it can be over the header, or partly off
+ * the sheet (motion.ts keeps enough of it on)
+ */
+export type Places = Record<string, { x: number; y: number }>;
 
 /** one end of a string: a photo (by its place in the list) or the record */
 export type End = number | "zone";
@@ -36,8 +43,10 @@ const SIZES: Record<Pinned["shape"], [number, number][]> = {
   ],
 };
 
-/** the record's frame on a full-size board */
+/** the turntable's height on a full-size board (its wooden plinth) */
 const ZONE = 232;
+/** and how much wider than tall it is (public/board/deck.webp) */
+export const DECK_ASPECT = 1.2354;
 /** the frame sits this far above the middle, for the words under it */
 export const ZONE_LIFT = 30;
 /** what's under the frame: the hint, or what's playing */
@@ -82,19 +91,19 @@ export const zoneSize = (k: number) => Math.round(Math.max(112, ZONE * k));
 export const underWidth = (w: number) =>
   Math.round(Math.min(UNDER_W, w * 0.62));
 
-/** the box round the record and what's under it, in room pixels */
+/** the box round the turntable and what's under it, in room pixels */
 export function zoneBox(w: number, h: number, k: number) {
   const z = zoneSize(k);
   const cx = w / 2;
   const cy = h / 2 - ZONE_LIFT;
-  const half = Math.max(z / 2, underWidth(w) / 2);
+  // (landscape, but inside the z * 1.3 that scaleFor and isNarrow allow)
+  const half = Math.max((z * DECK_ASPECT) / 2, underWidth(w) / 2);
   return {
     cx,
     cy,
     z,
     l: cx - half,
-    // the record slides out to the right of its frame
-    r: cx + Math.max(z / 2 + z * 0.3, underWidth(w) / 2),
+    r: cx + half,
     t: cy - z / 2,
     b: cy + z / 2 + UNDER,
   };

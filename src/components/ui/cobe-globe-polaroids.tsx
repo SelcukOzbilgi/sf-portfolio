@@ -1,6 +1,7 @@
 import createGlobe, { type Globe } from "cobe";
 import Image from "next/image";
 import { type CSSProperties, useEffect, useRef } from "react";
+import { COVERED_EVENT, pageCovered } from "@/utils/covered";
 
 /*
  * a slowly turning globe (cobe) with polaroids pinned to places. adapted
@@ -135,7 +136,8 @@ export function GlobePolaroids({
       if (running() && (drag || !still.matches))
         raf = requestAnimationFrame(frame);
     };
-    const running = () => seen && !document.hidden;
+    // (under a modal, the life board, it rests as in a hidden tab)
+    const running = () => seen && !document.hidden && !pageCovered();
     const wake = () => {
       if (!raf && globe && running()) raf = requestAnimationFrame(frame);
     };
@@ -192,6 +194,7 @@ export function GlobePolaroids({
     watch.observe(box);
     const shown = () => (running() ? wake() : nap());
     document.addEventListener("visibilitychange", shown);
+    document.addEventListener(COVERED_EVENT, shown);
     // motion turned back up: start turning again
     still.addEventListener("change", wake);
 
@@ -227,6 +230,7 @@ export function GlobePolaroids({
       sized.disconnect();
       watch.disconnect();
       document.removeEventListener("visibilitychange", shown);
+      document.removeEventListener(COVERED_EVENT, shown);
       still.removeEventListener("change", wake);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);

@@ -1,136 +1,113 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { type Layout, sizeOf } from "@/components/board/arrange";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Layout, type Places, sizeOf } from "@/components/board/arrange";
 import { createMotion, type Motion } from "@/components/board/motion";
+import {
+  createPlayer,
+  type Player,
+  type SongState,
+} from "@/components/board/player";
 import { PhotoFill } from "@/components/board/scenes";
-import { BOARD, type Pinned } from "@/content/board";
+import { BOARD, type Pinned, songSources } from "@/content/board";
 
-export type { Layout, Spot } from "@/components/board/arrange";
+export type { Layout, Places, Spot } from "@/components/board/arrange";
 
 /*
  * the board itself, inside the dialog (see board/index.tsx): photos round
- * a record in the middle, tied to their neighbours with string. drag a
+ * a turntable in the middle, tied to their neighbours with string. drag a
  * photo onto the record (or just press it) and it springs into place there
  * and its song plays; the one that was there goes back to its own place.
  * drag it off again, press it again, or press the cross under the record,
- * and the song fades out.
+ * and the song fades out. anywhere else, a photo stays exactly where it's
+ * put (until the header's reset).
  *
- * how things move (the springs, the strings, sliding to a stop) is all in
- * board/motion.ts, outside react; here is what's on the board and what
+ * how things move (the springs, the strings, where a photo may go) is all
+ * in board/motion.ts, outside react; here is what's on the board and what
  * plays. where the photos go the first time is board/arrange.ts.
  */
 
 const NUDGE_PX = 12; // an arrow key; with shift, four times as far
-const FADE_MS = 600;
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
 
-/** a song fades out, then stops (on phones that ignore the volume, at once
- * at the end of the fade) */
-function fadeOut(el: HTMLAudioElement) {
-  el.onerror = null;
-  el.ontimeupdate = null;
-  const from = el.volume;
-  const t0 = performance.now();
-  const step = (t: number) => {
-    const k = Math.min(1, (t - t0) / FADE_MS);
-    el.volume = from * (1 - k);
-    if (k < 1) requestAnimationFrame(step);
-    else {
-      el.pause();
-      el.removeAttribute("src");
-    }
-  };
-  requestAnimationFrame(step);
-}
+/** 83 -> "1:23" */
+const clock = (s: number) => {
+  const n = Math.max(0, Math.floor(s));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+};
 
 export function Board({
   layout,
+  places,
+  reset,
   from,
+  closing = false,
   onArrange,
   onMove,
 }: {
-  /** where each photo was left, or null to lay them out afresh */
+  /** where the board lays the photos out, or null to lay them out afresh */
   layout: Layout | null;
+  /** where photos were put by hand (they go back there) */
+  places: Places;
+  /** goes up by one each time the header's reset is pressed */
+  reset: number;
   /** where the board came out of, in window pixels */
   from: { x: number; y: number } | null;
+  /** the board is fading away (its song stops then, not when it's gone) */
+  closing?: boolean;
   onArrange: (layout: Layout) => void;
-  /** a card came to rest (or was nudged) somewhere new */
-  onMove: (id: string, fx: number, fy: number) => void;
+  /** a card was put (or nudged) somewhere new: its middle, 0–1 of the sheet */
+  onMove: (id: string, x: number, y: number) => void;
 }) {
   // the photo on the record, and what its song is doing
   const [placed, setPlaced] = useState<string | null>(null);
-  const [sound, setSound] = useState<"none" | "loading" | "playing" | "error">(
-    "none",
-  );
+  const [sound, setSound] = useState<SongState>("idle");
   const area = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const now = useRef<HTMLDivElement>(null);
+  const time = useRef<HTMLSpanElement>(null);
   const strings = useRef<SVGSVGElement>(null);
   const pins = useRef<SVGSVGElement>(null);
   const motion = useRef<Motion | null>(null);
   const live = useRef({
-    audio: null as HTMLAudioElement | null,
     // a press that turned into a drag doesn't also count as a press
     dragged: false,
   });
+  // the one audio element, made the first time a photo is played
+  const player = useRef<Player | null>(null);
 
   const cardEl = (id: string) =>
     area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null;
 
-  const stopSong = () => {
-    const el = live.current.audio;
-    live.current.audio = null;
-    if (el) fadeOut(el);
-    now.current?.style.setProperty("--p", "0");
+  /** the bar and the clock, straight from the audio (no re-render) */
+  const showTime = (at: number, of: number) => {
+    now.current?.style.setProperty("--p", of ? (at / of).toFixed(4) : "0");
+    if (time.current) time.current.textContent = of ? clock(at) : "";
   };
 
-  const playSong = (pin: Pinned) => {
-    const src = pin.song?.src;
-    if (!src) return;
-    // made only now, so nothing is fetched until a photo is played
-    const el = new Audio(src);
-    live.current.audio = el;
-    el.volume = 0;
-    setSound("loading");
-    const mine = () => live.current.audio === el;
-    el.onerror = () => mine() && setSound("error");
-    el.onended = () => mine() && setSound("none");
-    // how far through it is, straight onto the bar
-    el.ontimeupdate = () => {
-      if (mine() && el.duration)
-        now.current?.style.setProperty(
-          "--p",
-          (el.currentTime / el.duration).toFixed(4),
-        );
-    };
-    el.play()
-      .then(() => {
-        if (!mine()) return;
-        setSound("playing");
-        const t0 = performance.now();
-        const step = (t: number) => {
-          if (!mine()) return;
-          el.volume = Math.min(1, (t - t0) / FADE_MS);
-          if (t - t0 < FADE_MS) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      })
-      // no file, or stopped before it started
-      .catch(() => mine() && setSound("error"));
+  const songs = () => {
+    if (!player.current)
+      player.current = createPlayer({ state: setSound, time: showTime });
+    return player.current;
   };
+
+  // the board starting to fade away: the song fades with it, and nothing it
+  // was still waiting for (a preview, a fallback) starts after that
+  useEffect(() => {
+    if (closing) player.current?.stop();
+  }, [closing]);
 
   /** a photo onto the record (the one there goes back), or the record bare */
+  // (called from the press or the drop itself, so the browser lets it play)
   const place = (pin: Pinned | null) => {
-    stopSong();
-    setSound("none");
     setPlaced(pin?.id ?? null);
     motion.current?.setPlaced(pin ? BOARD.indexOf(pin) : -1);
-    if (pin) playSong(pin);
+    if (pin?.song) songs().play(songSources(pin.song), pin.song);
+    else player.current?.stop();
   };
 
   // the motion, once the board is in the page (and gone with it)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; layout, from and the callbacks are only read at the start, and the engine keeps its own state after that
+  // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; layout, places, from and the callbacks are only read at the start, and the engine keeps its own state after that
   useLayoutEffect(() => {
     const box = area.current;
     const z = zone.current;
@@ -149,6 +126,7 @@ export function Board({
       pins: p,
       board: BOARD,
       layout,
+      places,
       from,
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       onArrange,
@@ -158,8 +136,7 @@ export function Board({
         const pin = BOARD.find((q) => q.id === id) ?? null;
         if (pin) place(pin);
         else {
-          stopSong();
-          setSound("none");
+          player.current?.stop();
           setPlaced(null);
         }
       },
@@ -167,15 +144,23 @@ export function Board({
     motion.current = m;
     const watch = new ResizeObserver(() => m.resize());
     watch.observe(box);
-    const l = live.current;
     return () => {
       watch.disconnect();
       m.destroy();
       motion.current = null;
-      if (l.audio) fadeOut(l.audio);
-      l.audio = null;
+      // the board shutting: the song fades out with it
+      player.current?.destroy();
+      player.current = null;
     };
   }, []);
+
+  // the header's reset: every photo back where the board lays it out
+  const resetSeen = useRef(reset);
+  useEffect(() => {
+    if (reset === resetSeen.current) return;
+    resetSeen.current = reset;
+    motion.current?.reset();
+  }, [reset]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>, i: number) => {
     if (e.button !== 0) return;
@@ -224,16 +209,35 @@ export function Board({
   };
 
   const shown = BOARD.find((pin) => pin.id === placed);
-  const song = shown?.song?.src ? shown.song : null;
-  const status = !shown
+  const song = shown?.song ?? null;
+  const status = !song
+    ? "song coming soon"
+    : sound === "error"
+      ? "song not found"
+      : sound === "loading"
+        ? "starting…"
+        : sound === "paused"
+          ? "paused"
+          : sound === "ended"
+            ? "ended"
+            : `${song.title} · ${song.artist}`;
+  // what a screen reader hears when it changes
+  const said = !shown
     ? ""
     : !song
-      ? "song coming soon"
-      : sound === "error"
-        ? "couldn't play this one"
-        : sound === "loading"
-          ? "starting…"
-          : `${song.title} · ${song.artist}`;
+      ? `${shown.caption}: song coming soon`
+      : sound === "playing"
+        ? `Now playing ${song.title} by ${song.artist}`
+        : sound === "error"
+          ? `${shown.caption}: song not found`
+          : sound === "ended"
+            ? `${song.title} ended`
+            : sound === "paused"
+              ? `${song.title} paused`
+              : "";
+  // a stopped song starts again from the pill's play button (its name)
+  const again =
+    sound === "ended" ? "Play again:" : sound === "paused" ? "Play" : null;
 
   return (
     <div className="board-area" ref={area}>
@@ -242,12 +246,44 @@ export function Board({
         ref={zone}
         data-full={shown ? "" : undefined}
         data-playing={sound === "playing" ? "" : undefined}
+        data-sound={song ? sound : undefined}
         aria-hidden="true"
       >
+        {/* the turntable; the record on its platter turns while a song
+            plays; its tonearm laid back over the record. (plain images:
+            fixed files, sized by the board, the zone named for them) */}
+        {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+        <img
+          className="board-deck"
+          src="/board/deck.webp"
+          alt=""
+          width={620}
+          height={506}
+          decoding="async"
+          draggable={false}
+        />
         <span className="board-record">
-          <span className="board-disc" />
-          <span className="board-shine" />
+          {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+          <img
+            className="board-disc"
+            src="/board/record.webp"
+            alt=""
+            width={464}
+            height={464}
+            decoding="async"
+            draggable={false}
+          />
         </span>
+        {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+        <img
+          className="board-arm"
+          src="/board/arm.webp"
+          alt=""
+          width={620}
+          height={506}
+          decoding="async"
+          draggable={false}
+        />
       </div>
       <div className="board-under">
         <p className="board-hint" hidden={!!shown}>
@@ -264,17 +300,61 @@ export function Board({
           hidden={!shown}
           data-song={song ? "" : undefined}
           data-playing={sound === "playing" ? "" : undefined}
+          data-sound={song ? sound : undefined}
         >
-          <span className="board-eq" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
+          {/* the cover, with the little bars on it (or just the bars) */}
+          <span className="board-art" aria-hidden="true">
+            {song?.artwork ? (
+              // biome-ignore lint/performance/noImgElement: a 34px cover from Apple's servers, shown as it is
+              <img
+                src={song.artwork}
+                alt=""
+                width={34}
+                height={34}
+                decoding="async"
+              />
+            ) : null}
+            <span className="board-eq">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
           </span>
           <span className="board-now-text">
             <span className="board-now-title">{shown?.caption}</span>
-            <span className="board-now-song">{status}</span>
+            <span className="board-now-line">
+              <span className="board-now-song">{status}</span>
+              <span className="board-now-time" ref={time} aria-hidden="true" />
+            </span>
+            {song?.appleUrl ? (
+              <a
+                className="board-apple"
+                href={song.appleUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Listen on Apple Music
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : null}
           </span>
+          {/* a stopped song starts again from here: its own button, so it's
+              never cut off with the words */}
+          {song && again ? (
+            <button
+              type="button"
+              className="board-again"
+              aria-label={`${again} ${song.title}`}
+              title={sound === "ended" ? "play again" : "play"}
+              onClick={() => player.current?.resume()}
+            >
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M4 2.6v6.8L9.6 6z" />
+              </svg>
+            </button>
+          ) : null}
+
           <button
             type="button"
             className="board-eject"
@@ -300,7 +380,7 @@ export function Board({
         ))}
       </svg>
       <p className="sr-only" aria-live="polite">
-        {shown ? `${shown.caption}: ${status}` : ""}
+        {said}
       </p>
       {BOARD.map((pin, i) => {
         const on = placed === pin.id;

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Drawable } from "roughjs/bin/core";
 import { gen } from "@/components/sketch";
+import { COVERED_EVENT, pageCovered } from "@/utils/covered";
 
 /*
  * beside the life page's heading: someone riding a curling wave, drawn in
@@ -406,7 +407,7 @@ export function Surfer({ seed = 61 }: { seed?: number }) {
       }
     };
     const sync = () => {
-      const go = shown && !document.hidden && !calm.matches;
+      const go = shown && !document.hidden && !calm.matches && !pageCovered();
       if (go && !raf) {
         last = 0;
         raf = requestAnimationFrame(tick);
@@ -421,10 +422,13 @@ export function Surfer({ seed = 61 }: { seed?: number }) {
     });
     seen.observe(el);
     document.addEventListener("visibilitychange", sync);
+    // and under a modal (the life board) it rests too
+    document.addEventListener(COVERED_EVENT, sync);
     calm.addEventListener("change", sync);
     return () => {
       seen.disconnect();
       document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener(COVERED_EVENT, sync);
       calm.removeEventListener("change", sync);
       cancelAnimationFrame(raf);
     };

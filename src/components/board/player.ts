@@ -1,0 +1,306 @@
+/*
+ * the board's audio, and what it's doing. the element is made the first
+ * time a photo is played (so nothing is fetched with the page), then reused.
+ * every play() — the first song and every swap — is called straight from
+ * the press or the drop that asked for it, never after a fade, so phones
+ * that only allow sound after a tap let it through.
+ *
+ * where the volume can be set, a new song fades in over a quarter second
+ * while the old one fades out on a second element (two at most). phones
+ * that ignore the volume (iPhones) keep one element and just switch: the
+ * old song stops the moment the new one is asked for. a hidden tab pauses
+ * it (and lets go of anything still fading out), and showing the tab again
+ * picks it back up.
+ */
+
+export type SongState =
+  | "idle"
+  | "loading"
+  | "playing"
+  | "paused"
+  | "ended"
+  | "error";
+
+export type Meta = { title: string; artist: string; artwork?: string };
+
+const FADE_MS = 250;
+
+export type Player = ReturnType<typeof createPlayer>;
+
+export function createPlayer(on: {
+  state: (s: SongState) => void;
+  /** how far through it is: seconds in, and how long it is (0 if unknown) */
+  time: (at: number, of: number) => void;
+}) {
+  // the element playing (or about to play) the wanted song
+  let el: HTMLAudioElement | null = null;
+  // every element made: one, or two where songs cross-fade
+  const pool: HTMLAudioElement[] = [];
+  // the volume can't be set here (an iPhone): no fades, one element
+  let fixed = false;
+  // songs on their way out: each one's `finish` lets go of it at once
+  const leaving = new Map<HTMLAudioElement, () => void>();
+  // which song is wanted: anything from an older one is ignored
+  let token = 0;
+  // which request put the element's current src there: the element's
+  // events, its play() and its fallbacks only count while that's `token`
+  let loaded = -1;
+  let state: SongState = "idle";
+  let fading = 0;
+  let ticking = 0;
+  let hiddenPause = false;
+  // where else the wanted song can come from, if this one won't play
+  let rest: string[] = [];
+
+  const set = (s: SongState) => {
+    if (s === state) return;
+    state = s;
+    on.state(s);
+    if (s === "playing") tick();
+  };
+
+  // the bar moves every frame while it plays
+  const tick = () => {
+    if (ticking) return;
+    const step = () => {
+      ticking = 0;
+      if (!el || state !== "playing") return;
+      on.time(el.currentTime, Number.isFinite(el.duration) ? el.duration : 0);
+      ticking = requestAnimationFrame(step);
+    };
+    ticking = requestAnimationFrame(step);
+  };
+
+  // (a frame can be stamped a little before the fade began)
+  const progress = (t: number, t0: number) =>
+    Math.min(1, Math.max(0, (t - t0) / FADE_MS));
+
+  /** the wanted song comes up from silence */
+  const fadeIn = () => {
+    cancelAnimationFrame(fading);
+    fading = 0;
+    const a = el;
+    if (!a || fixed) return;
+    const from = a.volume;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = progress(t, t0);
+      a.volume = from + (1 - from) * k;
+      fading = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    fading = requestAnimationFrame(step);
+  };
+
+  const stopNow = (a: HTMLAudioElement) => {
+    a.pause();
+    a.removeAttribute("src");
+    a.load();
+  };
+
+  /** a song that's no longer wanted fades out, then lets go of its file.
+   * (on a timer too: frames stop in a hidden tab, and the song mustn't
+   * carry on there) */
+  const retire = (a: HTMLAudioElement) => {
+    if (leaving.has(a) || !a.hasAttribute("src")) return;
+    if (a.paused || fixed || document.hidden) return stopNow(a);
+    let raf = 0;
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      leaving.delete(a);
+      stopNow(a);
+    };
+    const timer = window.setTimeout(finish, FADE_MS + 50);
+    const from = a.volume;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = progress(t, t0);
+      a.volume = from * (1 - k);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else finish();
+    };
+    raf = requestAnimationFrame(step);
+    leaving.set(a, finish);
+  };
+
+  /** everything still fading out stops now */
+  const letGo = () => {
+    for (const finish of [...leaving.values()]) finish();
+  };
+
+  const media = (meta: Meta | null) => {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = meta
+        ? new MediaMetadata({
+            title: meta.title,
+            artist: meta.artist,
+            album: "the board",
+            artwork: meta.artwork
+              ? [{ src: meta.artwork, sizes: "300x300", type: "image/jpeg" }]
+              : [],
+          })
+        : null;
+    } catch {
+      // (no MediaMetadata here: nothing to show on the lock screen)
+    }
+  };
+
+  const make = () => {
+    const a = new Audio();
+    a.preload = "none";
+    if (!pool.length) {
+      // (an iPhone reads its volume back as 1 whatever it's set to)
+      a.volume = 0.5;
+      fixed = a.volume !== 0.5;
+      a.volume = 1;
+    }
+    // each one only counts while it's the wanted song's element and that
+    // song is still wanted (not one fading out after a swap or a stop)
+    const mine = () =>
+      a === el && a.hasAttribute("src") && loaded === token && state !== "idle";
+    a.addEventListener("playing", () => mine() && set("playing"));
+    a.addEventListener("waiting", () => mine() && set("loading"));
+    a.addEventListener("ended", () => {
+      if (!mine()) return;
+      on.time(a.duration || 0, a.duration || 0);
+      set("ended");
+    });
+    a.addEventListener("error", () => mine() && fail(a.src));
+    a.addEventListener("pause", () => {
+      if (mine() && !a.ended && state === "playing") set("paused");
+    });
+    a.addEventListener("durationchange", () => {
+      if (mine()) on.time(a.currentTime, a.duration || 0);
+    });
+    pool.push(a);
+    return a;
+  };
+
+  /** this source won't play: the next one, or a calm "not found" */
+  const fail = (src: string) => {
+    const a = el;
+    // (each source fails once: the error and the refused play() both say so;
+    // and only the wanted song falls back. it's the element the tap already
+    // started, so a phone lets it try again)
+    if (!a || a.src !== src || loaded !== token) return;
+    const next = rest.shift();
+    if (!next) {
+      // (nothing to show on the lock screen for a song that won't play)
+      media(null);
+      return set("error");
+    }
+    a.src = next;
+    start(token);
+  };
+
+  /** play from where it is; a refusal (no tap yet, or no file) is a state */
+  const start = (t: number) => {
+    const a = el;
+    if (!a) return;
+    // (a song asked for, or falling back, with the tab hidden waits for it to
+    // be shown)
+    if (document.hidden) {
+      hiddenPause = true;
+      return;
+    }
+    const src = a.src;
+    const current = () => a === el && t === token && loaded === t;
+    a.play()
+      .then(() => {
+        if (current()) fadeIn();
+      })
+      .catch((e: unknown) => {
+        if (!current()) return;
+        const name = e instanceof DOMException ? e.name : "";
+        // held back by a hidden tab before it began: still "starting…" (it
+        // starts when the tab is shown), not "paused"
+        if (name === "AbortError" && hiddenPause) return;
+        // not allowed (no tap: a fallback or a return to the tab the phone
+        // refused), or paused before it began: waits calmly for a tap on
+        // "play"
+        if (name === "NotAllowedError" || name === "AbortError") set("paused");
+        else fail(src);
+      });
+  };
+
+  const onVisible = () => {
+    // (whatever is fading out stops now: frames don't run in a hidden tab)
+    if (document.hidden) letGo();
+    const a = el;
+    if (!a) return;
+    const wanted = a.hasAttribute("src") && loaded === token;
+    if (document.hidden) {
+      // (still loading counts: it mustn't start in a tab nobody is looking at)
+      if (wanted && (state === "playing" || state === "loading")) {
+        hiddenPause = true;
+        a.pause();
+      }
+    } else if (hiddenPause) {
+      hiddenPause = false;
+      if (wanted && a.paused) start(token);
+    }
+  };
+  document.addEventListener("visibilitychange", onVisible);
+
+  return {
+    /** a song from the start, from the first of its sources that plays.
+     * it starts right here, in the tap or the drop: whatever was playing
+     * fades out on the other element, or (volume fixed) just stops */
+    play(sources: readonly string[], meta: Meta) {
+      const t = ++token;
+      hiddenPause = false;
+      set("loading");
+      on.time(0, 0);
+      media(meta);
+      cancelAnimationFrame(fading);
+      fading = 0;
+      let a = el ?? make();
+      const sounding = (a.hasAttribute("src") && !a.paused) || leaving.has(a);
+      if (sounding && !fixed) {
+        retire(a);
+        a = pool.find((b) => b !== a) ?? make();
+      }
+      // (an element still fading out from before is let go of first)
+      leaving.get(a)?.();
+      el = a;
+      // the old song's fallbacks are no longer wanted
+      rest = sources.slice(1);
+      loaded = t;
+      a.src = sources[0] ?? "";
+      if (!fixed) a.volume = 0;
+      start(t);
+    },
+
+    /** after a refusal, a pause or the end: again, from a tap */
+    resume() {
+      const a = el;
+      if (!a?.hasAttribute("src") || loaded !== token) return;
+      if (a.ended) a.currentTime = 0;
+      if (!fixed) a.volume = 0;
+      set("loading");
+      start(token);
+    },
+
+    /** fade out (or, volume fixed, stop) and let go of the file */
+    stop() {
+      token++;
+      hiddenPause = false;
+      rest = [];
+      set("idle");
+      on.time(0, 0);
+      media(null);
+      cancelAnimationFrame(fading);
+      fading = 0;
+      if (el) retire(el);
+    },
+
+    /** the board's gone: the song fades out (its timer still lets go of it),
+     * and nothing listens any more */
+    destroy() {
+      this.stop();
+      cancelAnimationFrame(ticking);
+      document.removeEventListener("visibilitychange", onVisible);
+    },
+  };
+}
