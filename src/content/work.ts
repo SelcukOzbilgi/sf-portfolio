@@ -4,16 +4,14 @@ import { type Project, SAID_WHO, SHUFLOW, WORK_PART_PATH } from "@/utils/site";
 /*
  * everything on the work pages, in one place. /work is a small hub that
  * points at the three parts, each its own page (pages/work/):
- *   professional  /work/professional  the timeline of where i've worked,
- *                                      and the companies
+ *   professional  /work/professional  where i've worked, as a plain list
  *   hackathons    /work/hackathons    what was built at hackathons, and
  *                                      stories from the events
  *   blog          /work/blog          writing about work and tech
  * edit this file, not the pages.
  *
- * TODO(efe): the timeline, the hackathon story and the blog posts are all
- * sample entries, and the last two companies are empty slots. fill them in
- * or delete them; each one is marked.
+ * TODO(efe): the jobs, the hackathon story and the blog posts are all
+ * sample entries. fill them in or delete them; each one is marked.
  */
 
 export type PartKey = keyof typeof WORK_PART_PATH;
@@ -38,7 +36,7 @@ export const PARTS: readonly Part[] = [
     path: WORK_PART_PATH.professional,
     label: "Professional",
     sign: "tie",
-    line: "Where I've worked, and the companies I'm building",
+    line: "Where I've worked",
     lead: "My day",
     name: "job.",
   },
@@ -63,47 +61,58 @@ export const PARTS: readonly Part[] = [
 ];
 
 export type Job = {
-  /** as it should read, e.g. "2023–2025" or "2024–present" */
-  years: string;
-  /** when it started, yyyy or yyyy-mm: what the timeline sorts by */
-  start: string;
+  /** lowercased on the page, e.g. "Software engineer" */
   role: string;
   org: string;
-  /** one sentence about what you did there */
-  note: string;
+  /** when it started, yyyy or yyyy-mm; none if not filled in yet */
+  start?: string;
+  /** when it ended, yyyy or yyyy-mm; none while it's still going on */
+  end?: string;
   /** the company's site, if it has one worth linking */
   url?: string;
-  /** a made-up entry: drawn as an empty frame until it's real */
+  /** public/images/logos/<logo>.png */
+  logo?: string;
+  /**
+   * public/images/previews/<preview>.webp, shown on hovering or focusing the
+   * company's name, as on the front page
+   */
+  preview?: string;
+  /** a made-up entry, in pencil grey until it's real */
   sample?: boolean;
 };
 
-// any order: the timeline sorts them by start
+// professional: where i've worked, newest first, as it's listed
 export const JOBS: readonly Job[] = [
+  // TODO(efe): the month (or year) Shuflow started, as `start: "yyyy-mm"`;
+  // until then its date reads "now"
+  {
+    role: SHUFLOW.role,
+    org: SHUFLOW.name,
+    url: SHUFLOW.url,
+    logo: SHUFLOW.slug,
+    preview: SHUFLOW.slug,
+  },
   // TODO(efe): sample entry, replace with a real one
   {
-    years: "2024–present",
+    role: "Role title",
+    org: "Company Name",
     start: "2024",
-    role: "Role title",
-    org: "Company Name",
-    note: "One sentence about what you did there and what came of it.",
     sample: true,
   },
   // TODO(efe): sample entry, replace with a real one
   {
-    years: "2023–2024",
+    role: "Role title",
+    org: "Company Name",
     start: "2023",
-    role: "Role title",
-    org: "Company Name",
-    note: "One sentence about what you did there and what came of it.",
+    end: "2024",
     sample: true,
   },
   // TODO(efe): sample entry, replace with a real one
   {
-    years: "2021–2023",
-    start: "2021",
     role: "Role title",
     org: "Company Name",
-    note: "One sentence about what you did there and what came of it.",
+    start: "2021",
+    end: "2023",
     sample: true,
   },
 ];
@@ -121,42 +130,20 @@ export type Work = {
   logo?: string;
   /** public/images/previews/<preview>.webp, shown on hover */
   preview?: string;
-  /** an empty slot, waiting for a project */
-  sample?: boolean;
 };
 
 // the real ones come from site.ts, so their names, links and one-liners
-// can't drift from the front page and the json-ld
+// can't drift from the front page and the json-ld. only hackathon builds are
+// listed as projects now (where i've worked is JOBS)
 const real = (p: Project): Work => ({
   name: p.name,
   about: p.about,
   role: p.role,
-  kind: p.hackathon ? "Hackathon" : "Company",
+  kind: "Hackathon",
   url: p.url,
   logo: p.slug,
   preview: p.slug,
 });
-
-// professional: the companies
-export const COMPANIES: readonly Work[] = [
-  real(SHUFLOW),
-  // TODO(efe): empty slot for the next project, fill in or delete
-  {
-    name: "Project Name",
-    about: "One line on what it does",
-    role: "Role",
-    kind: "Side project",
-    sample: true,
-  },
-  // TODO(efe): empty slot for the next project, fill in or delete
-  {
-    name: "Project Name",
-    about: "One line on what it does",
-    role: "Role",
-    kind: "Side project",
-    sample: true,
-  },
-];
 
 /**
  * a row with only a line on it, for what's on the way: no logo, link,
@@ -167,53 +154,6 @@ export type Teaser = { teaser: string };
 
 /** a row in a list of work: a project, or a teaser */
 export type WorkRow = Work | Teaser;
-
-/**
- * one stop on the professional page's timeline: a job, or a company of his.
- * `start` is yyyy or yyyy-mm; with none it's where he is now, so it goes last
- */
-export type Milestone = {
-  when: string;
-  start?: string;
-  title: string;
-  text: string;
-  sample?: boolean;
-};
-
-// TODO(efe): the month (or year) Shuflow started, as `start: "yyyy-mm"`, and
-// `when` to match (e.g. "2025–present"); until then it's simply "Now"
-const SHUFLOW_MILESTONE: Milestone = {
-  when: "Now",
-  title: `${SHUFLOW.role} of ${SHUFLOW.name}`,
-  text: `${SHUFLOW.about}.`,
-};
-
-const byStart = (a: Milestone, b: Milestone) =>
-  a.start === undefined
-    ? b.start === undefined
-      ? 0
-      : 1
-    : b.start === undefined
-      ? -1
-      : a.start.localeCompare(b.start);
-
-/** the jobs and the companies, oldest first, for the professional timeline */
-export const MILESTONES: readonly Milestone[] = [
-  ...JOBS.map(
-    (job): Milestone => ({
-      when: job.years,
-      start: job.start,
-      title: `${job.role} at ${job.org}`,
-      text: job.note,
-      sample: job.sample,
-    }),
-  ),
-  SHUFLOW_MILESTONE,
-].sort(byStart);
-
-/** a picture beside the timeline (public/...), or null for an empty frame */
-// TODO(efe): a photo for the timeline, e.g. /images/work/desk.jpg, with alt text
-export const TIMELINE_IMAGE: { src: string; alt: string } | null = null;
 
 // hackathons: what was built there
 export const HACKATHONS: readonly WorkRow[] = [

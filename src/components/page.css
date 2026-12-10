@@ -31,6 +31,100 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* work: where i've worked                                             */
+/* ------------------------------------------------------------------ */
+
+/*
+ * a plain list in the mono face, lowercased: the role, the company's logo
+ * and name on the left, when on the right in grey. on a phone the date
+ * drops under the name
+ */
+.v2 :is(.jobs-label, .jobs) {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+
+.v2.page .jobs-label {
+  color: var(--sample);
+  font-size: 0.76em;
+  line-height: 1.5;
+  margin-bottom: 1.5em;
+}
+
+.v2 .jobs {
+  font-size: 0.76em;
+  line-height: 1.5;
+}
+
+.v2 .job {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 2em;
+}
+
+.v2 .job + .job {
+  margin-top: 1.5em;
+}
+
+.v2 .job-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.v2 .job-logo {
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  margin-inline: 0.15em;
+  vertical-align: -0.28em;
+  border-radius: 22%;
+  object-fit: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.v2 .job-when {
+  flex: none;
+  color: var(--sample);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* a made-up job: pencil grey all along */
+.v2 .job[data-sample] {
+  color: var(--sample);
+}
+
+.v2 .job[data-sample] .job-logo {
+  box-sizing: border-box;
+  border: 1px dashed var(--blue);
+}
+
+/*
+ * a company's screenshot is up (see peek in pixel-preview.tsx): the rest of
+ * the page steps back as on the front page, which keeps the hovered row
+ * clear; one brought up from the keyboard keeps the focused row clear too
+ */
+.v2.page[data-peek] .fade:focus-within {
+  filter: none;
+  opacity: 1;
+}
+
+@media (width <= 480px) {
+  .v2 .job {
+    display: block;
+  }
+
+  .v2 .job-when {
+    margin-top: 0.25em;
+    text-align: left;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* work: everything built                                              */
 /* ------------------------------------------------------------------ */
 
@@ -61,16 +155,6 @@
   object-fit: contain;
   -webkit-user-select: none;
   user-select: none;
-}
-
-/* an empty slot: a frame with nothing in it yet, dashed */
-.v2 .work[data-sample] .work-logo {
-  border: 1px dashed var(--blue);
-  border-radius: 22%;
-}
-
-.v2 .work[data-sample] {
-  color: var(--sample);
 }
 
 .v2 .work-name {

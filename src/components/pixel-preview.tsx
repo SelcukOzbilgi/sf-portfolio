@@ -189,22 +189,46 @@ export function PixelPreview({ hover }: { hover: Hover }) {
 }
 
 /**
- * the pointer handlers that bring up the screenshot for a link, for pages
- * that only need the basics (the front page wires its own, in link())
+ * the handlers that bring up the screenshot for a link, for pages that only
+ * need the basics (the front page wires its own, in link()). a mouse brings
+ * it up, as on the front page, and so does the keyboard: tabbing onto the
+ * link shows it square over the link. escape puts it away, focus staying on
+ * the link, until the pointer comes back or focus leaves and returns. a touch
+ * doesn't bring it up, there's no hover
  */
 export const peek = (
   setHover: React.Dispatch<React.SetStateAction<Hover>>,
   src: string,
-) => ({
-  onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") return;
-    follow(e);
-    setHover({
-      src,
-      rect: e.currentTarget.getBoundingClientRect(),
-      open: true,
-    });
-  },
-  onPointerMove: follow,
-  onPointerLeave: () => setHover((h) => h && { ...h, open: false }),
-});
+) => {
+  const close = () => setHover((h) => h && { ...h, open: false });
+  return {
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== "mouse") return;
+      follow(e);
+      setHover({
+        src,
+        rect: e.currentTarget.getBoundingClientRect(),
+        open: true,
+      });
+    },
+    onPointerMove: follow,
+    onPointerLeave: close,
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      // only the keyboard's focus: a click focuses the link too
+      if (!e.currentTarget.matches(":focus-visible")) return;
+      const card = document.querySelector<HTMLElement>(".preview");
+      for (const prop of ["--dx", "--dy", "--tilt"]) {
+        card?.style.removeProperty(prop);
+      }
+      setHover({
+        src,
+        rect: e.currentTarget.getBoundingClientRect(),
+        open: true,
+      });
+    },
+    onBlur: close,
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Escape") close();
+    },
+  };
+};

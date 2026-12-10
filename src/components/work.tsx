@@ -11,6 +11,7 @@ import {
 import { SocialSign, underline } from "@/components/sketch";
 import { showDate } from "@/content/life";
 import {
+  type Job,
   PARTS,
   type Part,
   type PartKey,
@@ -35,6 +36,87 @@ type SetHover = React.Dispatch<React.SetStateAction<Hover>>;
 const pen = (seed: number) =>
   ({ "--pen": underline(seed) }) as React.CSSProperties;
 
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+
+/** "2024-03" as "mar 2024", "2024" as it is */
+const showMonth = (when: string) => {
+  const [year, month] = when.split("-");
+  return month ? `${MONTHS[Number(month) - 1]} ${year}` : year;
+};
+
+/**
+ * a row of where i've worked: the role, the company's logo (an empty dashed
+ * frame on a made-up one) and name on the left, when on the right
+ * ("mar 2024 — jun 2025", only the start while it's still going on, "now"
+ * with no start filled in). all of it in the mono face, lowercased by the css.
+ * a company with a screenshot brings it up on hover, as on the front page
+ */
+export function JobItem({
+  job,
+  seed,
+  setHover,
+}: {
+  job: Job;
+  seed: number;
+  setHover: SetHover;
+}) {
+  const org = <span className="tx">{job.org}</span>;
+  return (
+    <li className="job fade" data-sample={job.sample ? "" : undefined}>
+      <p className="job-what">
+        <span className="tx">{job.role}</span>
+        <span className="sr-only"> at</span>{" "}
+        {job.logo ? (
+          <>
+            {/* biome-ignore lint/performance/noImgElement: tiny logo */}
+            <img
+              className="job-logo"
+              src={`/images/logos/${job.logo}.png`}
+              alt=""
+              width={20}
+              height={20}
+            />{" "}
+          </>
+        ) : job.sample ? (
+          <>
+            <span className="job-logo" aria-hidden="true" />{" "}
+          </>
+        ) : null}
+        {job.url ? (
+          <a
+            className="lnk"
+            href={job.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            {...(job.preview
+              ? peek(setHover, `/images/previews/${job.preview}.webp`)
+              : {})}
+          >
+            <span className="lnk-t" style={pen(seed)}>
+              {org}
+            </span>
+          </a>
+        ) : (
+          org
+        )}
+      </p>
+      <p className="job-when">
+        {job.start ? (
+          <time dateTime={job.start}>{showMonth(job.start)}</time>
+        ) : (
+          "now"
+        )}
+        {job.start && job.end ? (
+          <>
+            {" — "}
+            <time dateTime={job.end}>{showMonth(job.end)}</time>
+          </>
+        ) : null}
+      </p>
+    </li>
+  );
+}
+
 export function WorkItem({
   work,
   seed,
@@ -42,7 +124,7 @@ export function WorkItem({
 }: {
   work: Work;
   seed: number;
-  setHover: React.Dispatch<React.SetStateAction<Hover>>;
+  setHover: SetHover;
 }) {
   const name = (
     <span
@@ -53,7 +135,7 @@ export function WorkItem({
     </span>
   );
   return (
-    <li className="work fade" data-sample={work.sample ? "" : undefined}>
+    <li className="work fade">
       <span className="work-logo" aria-hidden="true">
         {work.logo ? (
           // biome-ignore lint/performance/noImgElement: tiny logo
@@ -217,10 +299,11 @@ function PartNav({ current }: { current: PartKey }) {
 
 /**
  * one of the three parts: its heading, back to /work or the front page, the
- * row of parts, then what `children` draws. a project link there can call
- * setHover to show its screenshot; `previews` are fetched ahead of that
+ * row of parts, then what `children` draws. a project or company link there
+ * can call setHover to show its screenshot; `previews` are fetched ahead of
+ * that
  */
-const NONE: readonly WorkRow[] = [];
+const NONE: readonly (WorkRow | Job)[] = [];
 
 export function PartPage({
   part: key,
@@ -228,7 +311,7 @@ export function PartPage({
   children,
 }: {
   part: PartKey;
-  previews?: readonly WorkRow[];
+  previews?: readonly (WorkRow | Job)[];
   children: (setHover: SetHover) => React.ReactNode;
 }) {
   const part = PARTS.find((p) => p.key === key) as Part;

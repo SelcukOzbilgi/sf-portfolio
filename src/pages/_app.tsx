@@ -12,7 +12,6 @@ import "@/globals.css";
 import "@/components/winter/winter.css";
 import "@/components/page.css";
 import "@/components/board/board.css";
-import "@/components/ui/scroll-timeline.css";
 import type { AppProps } from "next/app";
 import Head from "next/head";
 
