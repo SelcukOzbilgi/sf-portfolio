@@ -7,6 +7,7 @@ import {
   type SongState,
 } from "@/components/board/player";
 import { PhotoFill } from "@/components/board/scenes";
+import { scratch } from "@/components/board/scratch";
 import { BOARD, type Pinned, songSources } from "@/content/board";
 
 export type { Layout, Places, Spot } from "@/components/board/arrange";
@@ -94,7 +95,10 @@ export function Board({
   // the board starting to fade away: the song fades with it, and nothing it
   // was still waiting for (a preview, a fallback) starts after that
   useEffect(() => {
-    if (closing) player.current?.stop();
+    if (!closing) return;
+    player.current?.stop();
+    // (and a photo still being scratched goes quiet now, not at unmount)
+    scratch.stop();
   }, [closing]);
 
   /** a photo onto the record (the one there goes back), or the record bare */

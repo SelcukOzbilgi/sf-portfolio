@@ -14,6 +14,7 @@ import {
   ZONE_LIFT,
   zoneSize,
 } from "@/components/board/arrange";
+import { scratch } from "@/components/board/scratch";
 import type { Pinned } from "@/content/board";
 
 /*
@@ -511,6 +512,11 @@ export function createMotion(o: MotionOpts) {
     }
     if (steps === 8) acc = 0;
     render();
+    // a photo carried over the record scratches it (board/scratch.ts)
+    if (drag.i >= 0 && drag.moved) {
+      const b = bodies[drag.i];
+      scratch.update(onDisc(b.x, b.y), b.x, b.y, z, now);
+    }
     const busy =
       drag.i >= 0 || !bodies.every(still) || (!o.reduced && most > 0.01);
     if (busy) raf = requestAnimationFrame(frame);
@@ -758,6 +764,8 @@ export function createMotion(o: MotionOpts) {
       drag.samples = [{ t: e.timeStamp, x: px, y: py }];
       drag.touch = e.pointerType === "touch";
       raise(i);
+      // (the scratch's sound is made or woken here, inside the press)
+      scratch.prime();
       return true;
     },
 
@@ -802,6 +810,10 @@ export function createMotion(o: MotionOpts) {
       const b = bodies[i];
       drag.i = -1;
       drag.pointer = -1;
+      // no more scratching; a let-go (unlike a press, on a phone) may also
+      // wake the sound for next time
+      scratch.stop();
+      if (!cancelled) scratch.wake();
       if (!drag.moved) {
         restack();
         return false;
@@ -859,6 +871,7 @@ export function createMotion(o: MotionOpts) {
 
     destroy() {
       gone = true;
+      scratch.stop();
       paper?.removeEventListener("scroll", unscroll);
       cancelAnimationFrame(raf);
       cancelAnimationFrame(sized);
