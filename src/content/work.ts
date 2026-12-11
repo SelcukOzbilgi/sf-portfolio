@@ -10,8 +10,8 @@ import { type Project, SAID_WHO, SHUFLOW, WORK_PART_PATH } from "@/utils/site";
  *   blog          /work/blog          writing about work and tech
  * edit this file, not the pages.
  *
- * TODO(efe): the jobs, the hackathon story and the blog posts are all
- * sample entries. fill them in or delete them; each one is marked.
+ * TODO(efe): the hackathon story and the blog posts are sample entries.
+ * fill them in or delete them; each one is marked.
  */
 
 export type PartKey = keyof typeof WORK_PART_PATH;
@@ -77,43 +77,17 @@ export type Job = {
    * company's name, as on the front page
    */
   preview?: string;
-  /** a made-up entry, in pencil grey until it's real */
-  sample?: boolean;
 };
 
 // professional: where i've worked, newest first, as it's listed
 export const JOBS: readonly Job[] = [
-  // TODO(efe): the month (or year) Shuflow started, as `start: "yyyy-mm"`;
-  // until then its date reads "now"
   {
     role: SHUFLOW.role,
     org: SHUFLOW.name,
+    start: "2026-02",
     url: SHUFLOW.url,
     logo: SHUFLOW.slug,
     preview: SHUFLOW.slug,
-  },
-  // TODO(efe): sample entry, replace with a real one
-  {
-    role: "Role title",
-    org: "Company Name",
-    start: "2024",
-    sample: true,
-  },
-  // TODO(efe): sample entry, replace with a real one
-  {
-    role: "Role title",
-    org: "Company Name",
-    start: "2023",
-    end: "2024",
-    sample: true,
-  },
-  // TODO(efe): sample entry, replace with a real one
-  {
-    role: "Role title",
-    org: "Company Name",
-    start: "2021",
-    end: "2023",
-    sample: true,
   },
 ];
 
@@ -146,9 +120,10 @@ const real = (p: Project): Work => ({
 });
 
 /**
- * a row with only a line on it, for what's on the way: no logo, link,
- * preview, label or description, and its last word trails off in three
- * hopping dots. it's not a project, so it stays out of the json-ld
+ * a row with only a line on it, for what's on the way: no logo (a pot on
+ * the boil sits there instead), link, preview, label or description, and its
+ * last word trails off in three hopping dots. it's not a project, so it
+ * stays out of the json-ld
  */
 export type Teaser = { teaser: string };
 
