@@ -57,6 +57,12 @@ export const UNDER_W = 248;
 export const CAPTION = 22;
 /** how wide a caption gets on a phone before it wraps (board.css) */
 const NARROW_CAPTION = 88;
+/** the narrowest rooms (a phone under 360px) */
+const TINY_ROOM = 320;
+/** below this, a board that can't fit stops shrinking (but a tiny room's
+ * may go on, see scaleFor) */
+const MIN_SCALE = 0.26;
+const TINY_MIN_SCALE = 0.16;
 
 export function sizeOf(pin: Pinned, i: number): [number, number] {
   const sizes = SIZES[pin.shape];
@@ -80,11 +86,17 @@ export function scaleFor(w: number, h: number, pins: readonly Pinned[]) {
   const z = zoneSize(fit(w * h));
   const record = Math.max(z * 1.3, underWidth(w)) * (z + UNDER);
   let k = fit(Math.max(w * h * 0.5, w * h - record));
-  for (let tries = 0; tries < 9 && k > 0.26; tries++) {
+  for (let tries = 0; tries < 9 && k > MIN_SCALE; tries++) {
     if (solve(w, h, k, pins).touching === 0) break;
     k *= 0.94;
   }
-  return Math.max(0.26, k);
+  k = Math.max(MIN_SCALE, k);
+  // a tiny phone: if even packed close (see solve) it doesn't fit, the
+  // photos get smaller, a little at a time, until it does (round 8t)
+  if (w < TINY_ROOM) {
+    while (k > TINY_MIN_SCALE && settle(w, h, k, pins).touching > 0) k *= 0.98;
+  }
+  return Math.max(TINY_MIN_SCALE, k);
 }
 
 export const zoneSize = (k: number) => Math.round(Math.max(112, ZONE * k));
@@ -156,18 +168,87 @@ export function arrange(
   k: number,
   pins: readonly Pinned[],
 ): Layout {
-  return solve(w, h, k, pins).layout;
+  return settle(w, h, k, pins).layout;
 }
 
-function solve(w: number, h: number, k: number, pins: readonly Pinned[]) {
+/** the board as usual; and on a phone where that leaves photos touching,
+ * packed closer instead (round 8t) */
+function settle(w: number, h: number, k: number, pins: readonly Pinned[]) {
+  const loose = solve(w, h, k, pins);
+  if (loose.touching === 0 || !isNarrow(w, h, k)) return loose;
+  return solve(w, h, k, pins, true);
+}
+
+/** each photo's tilt, the same every time */
+const tiltOf = (i: number) => Math.round(wobble(i + 61) * 9 * 10) / 10;
+
+/**
+ * packed close, on a phone: each card's box is the tilted photo and its
+ * tilted caption, 5px apart, and clear of what's under the record (the hint,
+ * or the player, which reaches 65px under its top) by 4px. the caption's
+ * width is a guess from its length (a few px either way) and it's taken to
+ * wrap onto two lines at most: a much longer caption needs a look here
+ */
+function closeBox(pin: Pinned, i: number, k: number) {
+  const [a, b] = sizeOf(pin, i);
+  const cw = a * k;
+  const ch = b * k;
+  const font = Math.min(13, Math.max(11, 13 * k));
+  const words = pin.caption.length * font * 0.51 + 2;
+  const lines = words > NARROW_CAPTION ? 2 : 1;
+  const capW = Math.min(words, NARROW_CAPTION);
+  const capH = lines * font * 1.2 + 2;
+  const l = -cw / 2;
+  // the photo's corners and its caption's (6px under it, 3px in)
+  const pts = [
+    [l, -ch / 2],
+    [cw / 2, -ch / 2],
+    [l, ch / 2],
+    [cw / 2, ch / 2],
+    [l + 3, ch / 2 + 6 + capH],
+    [l + 3 + capW, ch / 2 + 6 + capH],
+    [l + 3 + capW, ch / 2 + 6],
+  ];
+  const t = (tiltOf(i) * Math.PI) / 180;
+  const xs = pts.map(([x, y]) => x * Math.cos(t) - y * Math.sin(t));
+  const ys = pts.map(([x, y]) => x * Math.sin(t) + y * Math.cos(t));
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const top = Math.min(...ys);
+  const bottom = Math.max(...ys);
+  return {
+    cw,
+    ch,
+    hw: (right - left) / 2,
+    hh: (bottom - top) / 2,
+    dx: (right + left) / 2,
+    dy: (bottom + top) / 2,
+    x: 0,
+    y: 0,
+    ox: 0,
+    oy: 0,
+  };
+}
+
+/** how far under the record's box the player reaches, and 4px more */
+const UNDER_CLEAR = 13;
+
+function solve(
+  w: number,
+  h: number,
+  k: number,
+  pins: readonly Pinned[],
+  close = false,
+) {
   const n = pins.length;
-  const gap = Math.max(12, 20 * k);
+  const gap = close ? 5 : Math.max(12, 20 * k);
   const zone = zoneBox(w, h, k);
   // each card as a box (its middle, half its size), caption included and a
   // little room for its tilt
   // on a phone a long caption wraps onto a second line (board.css)
   const narrow = isNarrow(w, h, k);
   const box = pins.map((pin, i) => {
+    if (close) return closeBox(pin, i, k);
     const [a, b] = sizeOf(pin, i);
     const cw = a * k;
     const ch = b * k;
@@ -220,13 +301,26 @@ function solve(w: number, h: number, k: number, pins: readonly Pinned[]) {
   // with no room beside the record (a phone), half go above it and half
   // below, in rows of two and three
   const half = Math.ceil(n / 2);
+  // packed close, the tallest go above the record (there's more room
+  // there: the words under it take some of below), tallest in the rows of
+  // two; each row in the list's order
+  const rank = [...box.keys()].sort((p, q) => box[q].hh - box[p].hh || p - q);
+  const slot = box.map((_, i) => (close ? rank.indexOf(i) : i));
+  const rowOf = (s: number) => {
+    const j = s < half ? s : s - half;
+    return [s < half, j < 2 ? 0 : 1] as const;
+  };
   box.forEach((b, i) => {
     if (narrow) {
-      const top = i < half;
-      const j = top ? i : i - half;
-      const row = j < 2 ? 0 : 1;
+      const [top, row] = rowOf(slot[i]);
       const cols = row ? 3 : 2;
-      const col = row ? j - 2 : j;
+      const col = box
+        .map((_, m) => m)
+        .filter((m) => {
+          const [t2, r2] = rowOf(slot[m]);
+          return t2 === top && r2 === row;
+        })
+        .indexOf(i);
       const y0 = top ? 0 : zone.b;
       const y1 = top ? zone.t : h;
       b.ox = (w * (col * 2 + 1)) / (cols * 2);
@@ -273,11 +367,12 @@ function solve(w: number, h: number, k: number, pins: readonly Pinned[]) {
           q.y += s;
         }
       }
-      // out of the record's way, all of it
-      const l = zone.l - gap - p.hw;
-      const r = zone.r + gap + p.hw;
+      // out of the record's way, all of it (packed close on a phone: never
+      // beside it, the player under it is wider)
+      const l = close ? -Infinity : zone.l - gap - p.hw;
+      const r = close ? Infinity : zone.r + gap + p.hw;
       const t = zone.t - gap - p.hh;
-      const bot = zone.b + gap + p.hh;
+      const bot = zone.b + (close ? UNDER_CLEAR : gap) + p.hh;
       if (p.x > l && p.x < r && p.y > t && p.y < bot) {
         moved += 1;
         // the shortest way out that still leaves it inside the room
@@ -299,19 +394,30 @@ function solve(w: number, h: number, k: number, pins: readonly Pinned[]) {
     if (!moved && round > 40) break;
   }
 
-  // whatever still touches (when there wasn't room)
+  // whatever still touches (when there wasn't room); packed close, closer
+  // than 4px counts, and so does over the edge of the room
   let touching = 0;
+  const near = close ? 3.9 : -4;
   for (let i = 0; i < n; i++) {
     const p = box[i];
     for (let j = i + 1; j < n; j++) {
       const q = box[j];
       if (
-        Math.abs(q.x - p.x) < p.hw + q.hw - 4 &&
-        Math.abs(q.y - p.y) < p.hh + q.hh - 4
+        Math.abs(q.x - p.x) < p.hw + q.hw + near &&
+        Math.abs(q.y - p.y) < p.hh + q.hh + near
       )
         touching += 1;
     }
-    if (
+    if (close) {
+      if (
+        (p.y + p.hh > zone.t - 4 && p.y - p.hh < zone.b + UNDER_CLEAR - 0.5) ||
+        p.x - p.hw < -0.5 ||
+        p.x + p.hw > w + 0.5 ||
+        p.y - p.hh < -0.5 ||
+        p.y + p.hh > h + 0.5
+      )
+        touching += 1;
+    } else if (
       p.x + p.hw > zone.l + 4 &&
       p.x - p.hw < zone.r - 4 &&
       p.y + p.hh > zone.t + 4 &&
@@ -325,7 +431,7 @@ function solve(w: number, h: number, k: number, pins: readonly Pinned[]) {
     const b = box[i];
     // the box is the card with its caption under it
     const { fx, fy } = spotAt(b.x - b.dx, b.y - b.dy, w, h, b.cw, b.ch);
-    out[pin.id] = { fx, fy, r: Math.round(wobble(i + 61) * 9 * 10) / 10 };
+    out[pin.id] = { fx, fy, r: tiltOf(i) };
   });
   return { layout: out, touching };
 }
