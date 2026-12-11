@@ -475,3 +475,61 @@ export function tiesFor(
   }
   return ties;
 }
+
+/** how tall what's playing is (board.css: the song, and the credit under
+ * it), with the song and who it's by on one line or (where there's room)
+ * on two; and how far under the record's box it starts */
+export const TICKET_H = 65;
+export const TICKET_TALL = 69.5;
+const TICKET_TOP = 14 - ZONE_LIFT;
+
+/**
+ * how wide what's playing can be under the record without reaching a photo
+ * or its caption (4px clear), with the photos where the board puts them
+ * (round 8w: as wide as there's room for, never moving a photo for it).
+ * each photo's box is the tilted photo and its tilted caption, on one line
+ * or (a phone) wrapped, whichever reaches further
+ */
+export function ticketRoom(
+  w: number,
+  h: number,
+  k: number,
+  pins: readonly Pinned[],
+  layout: Layout,
+  tall = TICKET_H,
+) {
+  const z = zoneSize(k);
+  const cx = w / 2;
+  const top = h / 2 + TICKET_TOP + z / 2;
+  const bottom = top + tall;
+  let half = w / 2;
+  pins.forEach((pin, i) => {
+    const spot = layout[pin.id];
+    if (!spot) return;
+    const [a, b] = sizeOf(pin, i);
+    const cw = a * k;
+    const ch = b * k;
+    const [x, y] = placeOf(spot, w, h, cw, ch);
+    const font = Math.min(13, Math.max(11, 13 * k));
+    const words = pin.caption.length * font * 0.53 + 2;
+    const pts = [
+      [-cw / 2, -ch / 2],
+      [cw / 2, -ch / 2],
+      [-cw / 2, ch / 2],
+      [cw / 2, ch / 2],
+      // one line, or two at most at a phone's caption width
+      [-cw / 2 + 3 + words, ch / 2 + 6 + font * 1.2 + 2],
+      [-cw / 2 + 3, ch / 2 + 6 + font * 2.4 + 2],
+      [-cw / 2 + 3 + NARROW_CAPTION, ch / 2 + 6 + font * 2.4 + 2],
+    ];
+    const t = (spot.r * Math.PI) / 180;
+    const xs = pts.map(([px, py]) => x + px * Math.cos(t) - py * Math.sin(t));
+    const ys = pts.map(([px, py]) => y + px * Math.sin(t) + py * Math.cos(t));
+    const l = Math.min(...xs);
+    const r = Math.max(...xs);
+    if (Math.max(...ys) <= top - 4 || Math.min(...ys) >= bottom + 4) return;
+    // (one right under it: no width helps; the narrowest is kept)
+    half = Math.min(half, l > cx ? l - cx - 4 : r < cx ? cx - r - 4 : 0);
+  });
+  return Math.max(0, Math.floor(half * 2));
+}

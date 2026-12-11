@@ -1,5 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Layout, type Places, sizeOf } from "@/components/board/arrange";
+import {
+  type Layout,
+  type Places,
+  sizeOf,
+  TICKET_H,
+  TICKET_TALL,
+  ticketRoom,
+} from "@/components/board/arrange";
 import { createMotion, type Motion } from "@/components/board/motion";
 import {
   createPlayer,
@@ -31,9 +38,21 @@ const NUDGE_PX = 12; // an arrow key; with shift, four times as far
 // the record comes up to speed over a song's first moments, and runs down
 // to a stop over its last END_S seconds (as its sound fades)
 const SPIN_UP_S = 0.8;
+// Apple's own small Apple Music badge (78x16), from Apple's marketing tools:
+// used as served, never copied here or recoloured, and never under the 12px
+// Apple allows for it (the 30px "Listen on" badge doesn't fit under the
+// record without pushing the photos away; round 8r)
+const APPLE_BADGE =
+  "https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/compact/en-us";
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
+
+/** what's playing: never narrower than this (unless the window is), on a
+ * big screen a quarter of the window, and never wider than this */
+const TICKET_MIN = 272;
+const TICKET_SHARE = 0.24;
+const TICKET_MAX = 460;
 
 /** 83 -> "1:23" */
 const clock = (s: number) => {
@@ -72,6 +91,9 @@ export function Board({
   const disc = useRef<HTMLImageElement>(null);
   const now = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
+  const songLine = useRef<HTMLSpanElement>(null);
+  // where the board itself puts the photos (what's playing is sized to them)
+  const spots = useRef<Layout | null>(layout);
   const strings = useRef<SVGSVGElement>(null);
   const pins = useRef<SVGSVGElement>(null);
   const motion = useRef<Motion | null>(null);
@@ -134,6 +156,78 @@ export function Board({
     else player.current?.stop();
   };
 
+  /** round 8w: what's playing is as wide as the room under the record
+   * allows with the photos where the board puts them (no photo moves for
+   * it), up to a quarter of the window on a big screen; on a phone the
+   * window less a margin each side. round 8x: where there's the height
+   * for it, the song and who it's by each get a line (data-tall) */
+  const fitTicket = () => {
+    const box = area.current;
+    const el = now.current;
+    const k = Number.parseFloat(box?.style.getPropertyValue("--s") ?? "");
+    if (!box || !el || !spots.current || !k) return;
+    const vw = window.innerWidth;
+    const room = (tall: number) =>
+      ticketRoom(
+        box.clientWidth,
+        box.clientHeight,
+        k,
+        BOARD,
+        spots.current ?? {},
+        tall,
+      );
+    const want = Math.min(
+      TICKET_MAX,
+      vw <= 700 ? vw - 32 : Math.max(TICKET_MIN, vw * TICKET_SHARE),
+    );
+    const least = Math.min(TICKET_MIN, vw - 48);
+    const roomTall = Math.min(room(TICKET_TALL), want);
+    const tall = roomTall >= least;
+    const w = tall ? roomTall : Math.max(least, Math.min(room(TICKET_H), want));
+    if (tall) el.dataset.tall = "";
+    else delete el.dataset.tall;
+    el.style.setProperty("--ticket", `${Math.floor(w)}px`);
+    fitLine();
+  };
+
+  /** a song's words longer than their room: a little smaller, down to
+   * 9.5px; still too long, they end in an ellipsis (no motion). the
+   * photo's words likewise, down to 13px, then an ellipsis */
+  const fitLine = () => {
+    const line = songLine.current;
+    if (!line) return;
+    const title = now.current?.querySelector<HTMLElement>(".board-now-title");
+    if (title) {
+      for (const ts of [14.5, 14, 13.5, 13]) {
+        title.style.setProperty("--ts", `${ts}px`);
+        if (title.scrollWidth <= title.clientWidth + 0.5) break;
+      }
+      // (still cut, beside a stopped song's play button: whole on hover)
+      if (title.scrollWidth > title.clientWidth + 0.5)
+        title.title = title.textContent ?? "";
+      else title.removeAttribute("title");
+    }
+    const parts = [line, ...line.children].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement,
+    );
+    const over = () =>
+      parts.some(
+        (el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 0.5,
+      );
+    for (const fs of [10.5, 10, 9.5]) {
+      line.style.setProperty("--fs", `${fs}px`);
+      if (!over()) break;
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; fitLine only reads refs
+  useEffect(() => {
+    const line = songLine.current;
+    if (!line) return;
+    const watch = new ResizeObserver(fitLine);
+    watch.observe(line);
+    return () => watch.disconnect();
+  }, []);
+
   // the motion, once the board is in the page (and gone with it)
   // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; layout, places, from and the callbacks are only read at the start, and the engine keeps its own state after that
   useLayoutEffect(() => {
@@ -157,7 +251,11 @@ export function Board({
       places,
       from,
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      onArrange,
+      onArrange: (l) => {
+        spots.current = l;
+        onArrange(l);
+        fitTicket();
+      },
       onMove,
       // dropped on the record, or dragged off it (it stays where it's left)
       onDrop: (id) => {
@@ -170,10 +268,18 @@ export function Board({
       },
     });
     motion.current = m;
-    const watch = new ResizeObserver(() => m.resize());
+    fitTicket();
+    const watch = new ResizeObserver(() => {
+      m.resize();
+      fitTicket();
+    });
     watch.observe(box);
+    // (the board's scale is the engine's, on the sheet: once it changes)
+    const scaled = new MutationObserver(fitTicket);
+    scaled.observe(box, { attributes: true, attributeFilter: ["style"] });
     return () => {
       watch.disconnect();
+      scaled.disconnect();
       m.destroy();
       motion.current = null;
       // the board shutting: the song fades out with it
@@ -267,6 +373,13 @@ export function Board({
   const again =
     sound === "ended" ? "Play again:" : sound === "paused" ? "Play" : null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again whenever the words change (status)
+  useLayoutEffect(fitLine, [status]);
+
+  // the song's line, whole (an ellipsis may cut it on the ticket)
+  const line = song ? `${song.title} · ${song.artist}` : status;
+  const split = !!song && status === line;
+
   return (
     <div className="board-area" ref={area}>
       <div
@@ -354,21 +467,20 @@ export function Board({
           </span>
           <span className="board-now-text">
             <span className="board-now-title">{shown?.caption}</span>
-            <span className="board-now-line">
-              <span className="board-now-song">{status}</span>
-              <span className="board-now-time" ref={time} aria-hidden="true" />
+            <span className="board-now-time" ref={time} aria-hidden="true" />
+            <span
+              className="board-now-song"
+              ref={songLine}
+              title={split ? line : undefined}
+            >
+              <span className="board-now-s">{split ? song.title : status}</span>
+              {split ? (
+                <>
+                  <span className="board-now-sep"> · </span>
+                  <span className="board-now-a">{song.artist}</span>
+                </>
+              ) : null}
             </span>
-            {song?.appleUrl ? (
-              <a
-                className="board-apple"
-                href={song.appleUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Listen on Apple Music
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            ) : null}
           </span>
           {/* a stopped song starts again from here: its own button, so it's
               never cut off with the words */}
@@ -401,6 +513,35 @@ export function Board({
               <path d="M3 3l6 6M9 3l-6 6" />
             </svg>
           </button>
+          {/* a row of its own: the preview's credit, and Apple's badge to
+              the song (their preview terms ask for both, next to the sound) */}
+          {song ? (
+            <span className="board-foot">
+              <span className="board-courtesy">
+                provided courtesy of iTunes
+              </span>
+              {song.appleUrl ? (
+                <a
+                  className="board-apple"
+                  href={song.appleUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  draggable={false}
+                >
+                  {/* biome-ignore lint/performance/noImgElement: Apple's hosted badge, shown exactly as served */}
+                  <img
+                    src={APPLE_BADGE}
+                    alt="Listen on Apple Music"
+                    width={68}
+                    height={14}
+                    decoding="async"
+                    draggable={false}
+                  />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : null}
+            </span>
+          ) : null}
           <span className="board-progress" aria-hidden="true" />
         </div>
       </div>

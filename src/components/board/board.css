@@ -577,24 +577,43 @@
 .v2 .board-now {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  overflow: hidden;
-  padding: 4px 0 4px 14px;
-  border: 1px solid rgb(20 20 20 / 0.07);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 6px 18px -8px rgb(15 20 30 / 0.22);
+  column-gap: 8px;
+  /* (round 8r: no taller than it was before the badge, so the photos
+     round the record keep their places) */
+  padding: 4px 4px 0 10px;
+  /* (the paper is drawn under it) */
+  border: 1px solid #0000;
   text-align: left;
+  isolation: isolate;
   animation: board-now-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* what's playing is a little wider than the words under the record, so
-   the cover, the song, the link and both buttons all fit */
+/* round 8v: a ticket, on the photos' own paper */
+.v2 .board-now::before {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid rgb(20 20 20 / 0.11);
+  border-radius: 14px;
+  background: #fffdf9;
+  content: "";
+}
+
+/* what's playing is wider than the words under the record: as wide as
+   the room under it allows with the photos where the board puts them
+   (--ticket, board.tsx; round 8w). until that's known, 272 (any wider and
+   it reaches the photo beside the record at 1024) */
 .v2 .board-now {
-  --pill: min(288px, calc(100vw - 48px));
+  --pill: var(--ticket, min(272px, calc(100vw - 48px)));
   width: var(--pill);
   margin-inline: calc((var(--uw) - var(--pill)) / 2);
+}
+
+/* (no song, no credit row under it) */
+.v2 .board-now:not([data-song]) {
+  padding-bottom: 4px;
 }
 
 .v2 .board-now[hidden],
@@ -629,30 +648,60 @@
   box-shadow: inset 0 0 0 1px rgb(20 20 20 / 0.06);
 }
 
-/* "Listen on Apple Music", small, under the song. it takes 24px of height
-   to press, all of it below the words: none over the song line (a press
-   there isn't a press on the link). 4px of that sits in the pill's bottom
-   padding, so the pill is 4px taller with a link in it */
-.v2 .board-apple {
-  justify-self: start;
-  max-width: 100%;
-  padding-block: 0 8px;
-  margin-block: 0 -4px;
-  overflow: hidden;
-  font-family: var(--font-label), system-ui, sans-serif;
-  font-size: 10px;
-  line-height: 1.6;
-  color: #8a8f96;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-decoration: underline;
-  text-decoration-color: rgb(138 143 150 / 0.4);
-  text-underline-offset: 2px;
+/* round 8r: a row of its own under the song, across the ticket: the
+   preview's credit, small and quiet, and Apple's small badge (round 8x:
+   on the ticket itself, never on the stub), under a fine rule that fills
+   with ink as the song plays. (round 8y: a solid rule, not dots: dots are
+   where the ticket tears, and only the stub tears) */
+.v2 .board-foot {
+  display: flex;
+  flex: 0 0 calc(100% + 14px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 24px;
+  margin: 0 -4px 0 -10px;
+  padding: 0 18px 0 11px;
+  background:
+    linear-gradient(rgb(20 20 20 / 0.09), rgb(20 20 20 / 0.09)) 0 0 / 100% 1px
+    no-repeat content-box;
 }
 
-.v2 .board-apple:hover,
+.v2 .board-courtesy {
+  overflow: hidden;
+  min-width: 0;
+  font-family: var(--font-text), Georgia, serif;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.4;
+  color: #82796b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Apple's small Apple Music badge (their hosted file), 14px high (Apple's
+   least is 12), 1.4px kept clear round it (a tenth of its height) inside
+   a 24px-high link; the image itself is never filtered, faded, clipped or
+   moved: the focus ring goes on the link round it */
+.v2 .board-apple {
+  display: block;
+  flex: none;
+  padding-block: 5px;
+  border-radius: 4px;
+  line-height: 0;
+  -webkit-user-drag: none;
+}
+
+.v2 .board-apple img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 14px;
+}
+
 .v2 .board-apple:focus-visible {
-  color: var(--ink);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 /* four little bars: still until a song plays */
@@ -719,51 +768,81 @@
   background: #fff;
 }
 
+/* the photo's words, how far into the song, and the song: its title and
+   who it's by on one line or (round 8x, where there's height: --tall,
+   board.tsx) each on its own. too long, a little smaller (board.tsx, not
+   under 9.5px), then an ellipsis (the whole of it is the line's title) */
 .v2 .board-now-text {
   display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* (rows of fixed height, so the ticket never moves a pixel as the
+     words change) */
+  align-items: start;
+  column-gap: 6px;
   min-width: 0;
 }
 
 .v2 .board-now-title,
-.v2 .board-now-song {
+.v2 .board-now-song,
+.v2 .board-now-s,
+.v2 .board-now-a {
   overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .v2 .board-now-title {
-  font-size: 14.5px;
-  line-height: 1.3;
+  grid-area: 1 / 1 / 2 / -1;
+  font-size: var(--ts, 14.5px);
+  line-height: 18.85px;
   color: var(--ink);
 }
 
 .v2 .board-now-song {
+  grid-area: 2 / 1;
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10.5px;
-  line-height: 1.5;
+  font-size: var(--fs, 10.5px);
+  /* (in px: the ticket keeps its height when the words get smaller) */
+  line-height: 15.75px;
   color: #747a82;
 }
 
-/* the song, and how far into it (once there is one) */
-.v2 .board-now-line {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+.v2 .board-now[data-tall] .board-now-title {
+  line-height: 15.25px;
 }
 
-.v2 .board-now-line .board-now-song {
-  flex: 1;
-  min-width: 0;
+.v2 .board-now[data-tall] .board-now-song {
+  display: contents;
+}
+
+.v2 .board-now[data-tall] .board-now-s {
+  grid-area: 2 / 1 / 3 / -1;
+  line-height: 11.75px;
+}
+
+.v2 .board-now[data-tall] .board-now-a {
+  grid-area: 3 / 1;
+  line-height: 11.75px;
+}
+
+.v2 .board-now[data-tall] .board-now-sep {
+  display: none;
 }
 
 .v2 .board-now-time {
-  flex: none;
+  grid-area: 2 / 2;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px;
+  line-height: 15.75px;
   font-variant-numeric: tabular-nums;
   color: #9a9fa6;
+}
+
+.v2 .board-now[data-tall] .board-now-time {
+  grid-area: 3 / 2;
+  line-height: 11.75px;
 }
 
 .v2 .board-now:not([data-song]) .board-now-time,
@@ -771,16 +850,16 @@
   display: none;
 }
 
-/* a stopped song: start it again from here (44px to press, like the
+/* a stopped song: start it again from here (34px to press, like the
    cross beside it, a small blue round play in it) */
 .v2 .board-again {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-right: -10px;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
   padding: 0;
   border: 0;
   background: none;
@@ -791,7 +870,7 @@
 .v2 .board-again::before {
   content: "";
   position: absolute;
-  inset: 9px;
+  inset: 4px;
   border-radius: 50%;
   background: rgb(31 79 255 / 0.1);
   transition: background-color 0.15s;
@@ -814,14 +893,15 @@
   fill: currentColor;
 }
 
-/* a 44px place to press, a smaller round cross in it */
+/* a 34px place to press (round 8r: 44 left no room for the credit row),
+   a smaller round cross in it */
 .v2 .board-eject {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   background: none;
@@ -832,7 +912,7 @@
 .v2 .board-eject::before {
   content: "";
   position: absolute;
-  inset: 9px;
+  inset: 4px;
   border-radius: 50%;
   background: rgb(20 20 20 / 0.06);
   transition: background-color 0.15s;
@@ -852,16 +932,20 @@
   stroke-linecap: round;
 }
 
-/* how far through the song: only once there is one */
+/* how far through the song (only once there is one): the tear's dots
+   filling with ink, cut (not squeezed, so they stay in step with the
+   dots under them) */
 .v2 .board-progress {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--blue);
-  transform: scaleX(var(--p, 0));
-  transform-origin: 0 50%;
+  right: 9px;
+  bottom: 23px;
+  left: 11px;
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.45;
+  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
+  /* (on the credit row's edge: never in the way of Apple's link) */
+  pointer-events: none;
 }
 
 .v2 .board-now:not([data-song]) .board-progress {
