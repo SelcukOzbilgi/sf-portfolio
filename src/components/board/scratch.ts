@@ -17,6 +17,12 @@
  * board closes. it sits well under a song: at its loudest about -18 dBFS.
  */
 
+import {
+  audioContext,
+  holdAudio,
+  releaseAudio,
+} from "@/components/board/audio";
+
 /** the loudest it gets (about -18 dBFS) */
 const PEAK = 0.126;
 /** the band-pass takes a lot off the loop: this much back, measured so the
@@ -114,17 +120,9 @@ function loops(ctx: AudioContext): [AudioBuffer, AudioBuffer] {
 }
 
 function build(): Graph | null {
-  const C =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext })
-      .webkitAudioContext;
-  if (!C) return null;
-  let ctx: AudioContext;
-  try {
-    ctx = new C();
-  } catch {
-    return null;
-  }
+  // (the board's one context, shared with the ticket's tear: audio.ts)
+  const ctx = audioContext();
+  if (!ctx) return null;
   const [a, b] = loops(ctx);
   const source = (buf: AudioBuffer) => {
     const s = ctx.createBufferSource();
@@ -178,6 +176,7 @@ function prime() {
   if (!g) return;
   window.clearTimeout(nap);
   nap = 0;
+  holdAudio("scratch");
   held = true;
   on = false;
   lastT = -1;
@@ -206,11 +205,11 @@ function stop() {
   held = false;
   if (debug) debug.held = false;
   if (!g || nap) return;
-  const ctx = g.ctx;
   nap = window.setTimeout(() => {
     nap = 0;
-    if (held || ctx.state !== "running") return;
-    ctx.suspend().catch(() => {});
+    if (held) return;
+    // (asleep, unless the tear is using it too)
+    releaseAudio("scratch");
     if (debug) debug.naps += 1;
   }, NAP);
 }
