@@ -478,6 +478,90 @@ export function Tea({ seed }: { seed: number }) {
   );
 }
 
+/*
+ * a pot on the boil, for what's still cooking: a stockpot with its two
+ * handles, the lid on with a knob, two wisps of steam above. the lid
+ * rattles now and then and the steam rises (page.css, "the pot"); drawn
+ * still, it's the same pot with the lid down and the steam there
+ */
+export function Pot({ seed }: { seed: number }) {
+  const pen = { seed, roughness: 0.6, stroke: INK, strokeWidth: 1.2 };
+  const wisp = { ...pen, stroke: PEN, strokeWidth: 0.9 };
+  return (
+    <svg className="pot" viewBox="0 0 40 32" aria-hidden="true">
+      <g className="pot-steam">
+        <Paths
+          shapes={[
+            gen.curve(
+              [
+                [16, 9.5],
+                [15, 7.5],
+                [16.6, 5.6],
+                [15.6, 3.4],
+              ],
+              { ...wisp, seed: seed + 1 },
+            ),
+          ]}
+        />
+      </g>
+      <g className="pot-steam">
+        <Paths
+          shapes={[
+            gen.curve(
+              [
+                [24, 9.5],
+                [23, 7.7],
+                [24.6, 5.8],
+                [23.6, 3.6],
+              ],
+              { ...wisp, seed: seed + 2 },
+            ),
+          ]}
+        />
+      </g>
+      <g className="pot-lid">
+        <Paths
+          shapes={[
+            // the lid's dome and rim, and its knob
+            gen.path("M9 15.6 C10.5 11.6 29.5 11.6 31 15.6", {
+              ...pen,
+              seed: seed + 3,
+            }),
+            gen.line(8, 15.6, 32, 15.6, { ...pen, seed: seed + 4 }),
+            gen.ellipse(20, 10.9, 3.2, 2.2, {
+              ...pen,
+              seed: seed + 5,
+              fill: INK,
+              fillStyle: "solid",
+            }),
+          ]}
+        />
+      </g>
+      <Paths
+        shapes={[
+          // the pot, a little narrower at the foot, and its handles
+          gen.path(
+            "M9.4 16.8 L10.6 27 C10.8 28.8 29.2 28.8 29.4 27 L30.6 16.8",
+            {
+              ...pen,
+              seed: seed + 6,
+            },
+          ),
+          gen.line(9, 16.8, 31, 16.8, { ...pen, seed: seed + 7 }),
+          gen.path("M9.6 18.6 H6.6 C5.2 18.6 5.2 21.4 6.6 21.4 H9.9", {
+            ...pen,
+            seed: seed + 8,
+          }),
+          gen.path("M30.4 18.6 H33.4 C34.8 18.6 34.8 21.4 33.4 21.4 H30.1", {
+            ...pen,
+            seed: seed + 9,
+          }),
+        ]}
+      />
+    </svg>
+  );
+}
+
 /** a pencil line across the column, between one thing and the next */
 export function Rule({ seed }: { seed: number }) {
   return (

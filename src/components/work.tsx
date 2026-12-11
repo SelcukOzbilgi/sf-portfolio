@@ -8,7 +8,7 @@ import {
   peek,
   preload,
 } from "@/components/pixel-preview";
-import { SocialSign, underline } from "@/components/sketch";
+import { Pot, SocialSign, underline } from "@/components/sketch";
 import { showDate } from "@/content/life";
 import {
   type Job,
@@ -45,8 +45,8 @@ const showMonth = (when: string) => {
 };
 
 /**
- * a row of where i've worked: the role, the company's logo (an empty dashed
- * frame on a made-up one) and name on the left, when on the right
+ * a row of where i've worked: the role, the company's logo and name on the
+ * left, when on the right
  * ("mar 2024 — jun 2025", only the start while it's still going on, "now"
  * with no start filled in). all of it in the mono face, lowercased by the css.
  * a company with a screenshot brings it up on hover, as on the front page
@@ -62,7 +62,7 @@ export function JobItem({
 }) {
   const org = <span className="tx">{job.org}</span>;
   return (
-    <li className="job fade" data-sample={job.sample ? "" : undefined}>
+    <li className="job fade">
       <p className="job-what">
         <span className="tx">{job.role}</span>
         <span className="sr-only"> at</span>{" "}
@@ -76,10 +76,6 @@ export function JobItem({
               width={20}
               height={20}
             />{" "}
-          </>
-        ) : job.sample ? (
-          <>
-            <span className="job-logo" aria-hidden="true" />{" "}
           </>
         ) : null}
         {job.url ? (
@@ -173,14 +169,17 @@ export function WorkItem({
 }
 
 /**
- * a teaser row: its line where a project's name would be (the logo's column
- * kept empty so the text lines up), the last word trailing off in dots
+ * a teaser row: its line where a project's name would be, the last word
+ * trailing off in dots, and a pot on the boil in the logo's column, so the
+ * text still lines up with the names above it
  */
 function TeaserItem({ teaser }: Teaser) {
   const cut = teaser.lastIndexOf(" ") + 1;
   return (
-    <li className="work fade">
-      <span className="work-logo" aria-hidden="true" />
+    <li className="work teaser fade">
+      <span className="work-logo" aria-hidden="true">
+        <Pot seed={89} />
+      </span>
       <p className="work-name">
         <span>
           <span className="tx">{teaser.slice(0, cut)}</span>

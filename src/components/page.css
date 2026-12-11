@@ -93,16 +93,6 @@
   white-space: nowrap;
 }
 
-/* a made-up job: pencil grey all along */
-.v2 .job[data-sample] {
-  color: var(--sample);
-}
-
-.v2 .job[data-sample] .job-logo {
-  box-sizing: border-box;
-  border: 1px dashed var(--blue);
-}
-
 /*
  * a company's screenshot is up (see peek in pixel-preview.tsx): the rest of
  * the page steps back as on the front page, which keeps the hovered row
@@ -177,6 +167,94 @@
 
 .v2 .work-about {
   font-size: 0.9em;
+}
+
+/*
+ * the pot (Pot in sketch.tsx) by a teaser's line, in the logo's column so
+ * the line stays in step with the names above: about a line and a half
+ * tall, centred on the line, nudged towards the words. now and then the lid
+ * rattles on the boil, and the steam keeps rising and fading. with motion
+ * turned down it's the still drawing: lid down, steam there. lengths in the
+ * keyframes are the drawing's own units
+ */
+.v2 .teaser .work-logo {
+  height: auto;
+  margin-top: 0;
+}
+
+.v2 .pot {
+  display: block;
+  width: 1.875em;
+  height: 1.5em;
+  margin-top: 0.03em;
+  translate: 0.3em 0;
+}
+
+.v2 .pot :is(.pot-lid, .pot-steam) {
+  transform-box: view-box;
+}
+
+.v2 .pot .pot-lid {
+  transform-origin: 20px 15.6px;
+}
+
+.v2 .pot .pot-steam {
+  transform-origin: 20px 9.5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2 .pot .pot-lid {
+    animation: pot-lid 2.8s ease-in-out infinite;
+  }
+
+  .v2 .pot .pot-steam {
+    animation: pot-steam 2.4s ease-in-out infinite;
+  }
+
+  .v2 .pot .pot-steam + .pot-steam {
+    animation-delay: -1.2s;
+  }
+}
+
+@keyframes pot-lid {
+  0%,
+  58%,
+  86%,
+  100% {
+    transform: none;
+  }
+  62% {
+    transform: translate(-0.3px, -1.3px) rotate(-4deg);
+  }
+  66% {
+    transform: translate(0.3px, -0.4px) rotate(3deg);
+  }
+  70% {
+    transform: translate(-0.2px, -1px) rotate(-2.5deg);
+  }
+  74% {
+    transform: translate(0.2px, -0.2px) rotate(1.5deg);
+  }
+  78% {
+    transform: translate(0, -0.6px) rotate(-1deg);
+  }
+  82% {
+    transform: none;
+  }
+}
+
+@keyframes pot-steam {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px) scale(1, 0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0.6px, -2.4px) skewX(-8deg);
+  }
 }
 
 /* ------------------------------------------------------------------ */
