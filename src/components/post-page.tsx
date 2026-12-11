@@ -80,9 +80,13 @@ export function PostArticle({ post }: { post: Post }) {
   const [lang, setLang] = useState<Lang>("en");
 
   // after a client-side visit the script above didn't run: pick here, before
-  // the paint. and when the page goes, so does the choice on <html>
+  // the paint. and when the page goes, so does the choice on <html>. a post
+  // with no turkish is always read in english, whatever came before it
   useLayoutEffect(() => {
-    if (!tr) return;
+    if (!tr) {
+      setLang("en");
+      return;
+    }
     const l = chosen();
     document.documentElement.setAttribute(ATTR, l);
     setLang(l);

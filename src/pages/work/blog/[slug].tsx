@@ -42,7 +42,8 @@ export default function BlogPost({ slug }: Props) {
       name="blog."
       up={{ href: WORK_PART_PATH.blog, label: "blog" }}
     >
-      <PostArticle post={post} />
+      {/* a fresh article per post, so nothing carries over from the last one */}
+      <PostArticle key={slug} post={post} />
     </Page>
   );
 }
