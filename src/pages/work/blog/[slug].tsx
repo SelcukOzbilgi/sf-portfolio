@@ -1,6 +1,6 @@
 import type { GetStaticPaths, GetStaticProps } from "next";
 import { Page } from "@/components/page";
-import { PostArticle } from "@/components/work";
+import { PostArticle } from "@/components/post-page";
 import { postSlug, postsWithPages } from "@/content/work";
 import { type PageMeta, SITE_TITLE, WORK_PART_PATH } from "@/utils/site";
 

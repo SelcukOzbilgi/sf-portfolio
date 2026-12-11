@@ -24,7 +24,7 @@ import {
   type Work,
   type WorkRow,
 } from "@/content/work";
-import { WORK_PART_PATH, WORK_PATH } from "@/utils/site";
+import { WORK_PATH } from "@/utils/site";
 
 /*
  * the pieces of the work pages: the hub at /work and its three parts,
@@ -250,34 +250,6 @@ export function PostItem({ post, seed }: { post: Post; seed: number }) {
       <h2 className="post-title">{title}</h2>
       {preview ? <p className="tx post-about">{preview}</p> : null}
     </li>
-  );
-}
-
-/**
- * a post's own page (pages/work/blog/[slug].tsx): when, the title, the
- * whole post, and the way back to the list
- */
-export function PostArticle({ post }: { post: Post }) {
-  return (
-    <article className="post post-page part fade">
-      <p className="when">
-        <time dateTime={post.date}>{showDate(post.date)}</time>
-      </p>
-      <h2 className="tx post-page-title">{post.title}</h2>
-      {post.body?.map((para, k) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
-        <p key={k} className="tx post-body">
-          <Linked text={para} seed={131 + k * 7} />
-        </p>
-      ))}
-      <p className="post-back">
-        <NextLink className="lnk" href={WORK_PART_PATH.blog}>
-          <span className="lnk-t" style={pen(149)}>
-            <span className="tx">← blog</span>
-          </span>
-        </NextLink>
-      </p>
-    </article>
   );
 }
 

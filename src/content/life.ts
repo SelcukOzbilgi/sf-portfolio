@@ -53,8 +53,27 @@ const MONTHS = [
   "Dec",
 ];
 
-/** "2026-12-01" -> "1 Dec 2026", the same on the server and in the browser */
-export const showDate = (date: string) => {
+// the same, in Turkish, for a blog post read in Turkish
+const AYLAR = [
+  "Oca",
+  "Şub",
+  "Mar",
+  "Nis",
+  "May",
+  "Haz",
+  "Tem",
+  "Ağu",
+  "Eyl",
+  "Eki",
+  "Kas",
+  "Ara",
+];
+
+/**
+ * "2026-12-01" -> "1 Dec 2026" ("1 Ara 2026" in Turkish), the same on the
+ * server and in the browser
+ */
+export const showDate = (date: string, lang: "en" | "tr" = "en") => {
   const [y, m, d] = date.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return `${d} ${(lang === "tr" ? AYLAR : MONTHS)[m - 1]} ${y}`;
 };

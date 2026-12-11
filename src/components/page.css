@@ -360,6 +360,73 @@
   font-size: 0.9em;
 }
 
+/* the date, and beside it the EN / TR switch on a post read in either */
+.v2 .post-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 1em;
+  margin-bottom: 0.35em;
+}
+
+.v2 .post-top .when {
+  margin-bottom: 0;
+}
+
+/* only one language shows: english, unless <html> says turkish (set before
+   the paint, see components/post-page.tsx) */
+.v2 .post-lang[data-lang="tr"],
+.v2 .when time[data-lang="tr"],
+:root[data-post-lang="tr"] .v2 .post-lang[data-lang="en"],
+:root[data-post-lang="tr"] .v2 .when time[data-lang="en"] {
+  display: none;
+}
+
+:root[data-post-lang="tr"] .v2 .post-lang[data-lang="tr"] {
+  display: block;
+}
+
+:root[data-post-lang="tr"] .v2 .when time[data-lang="tr"] {
+  display: inline;
+}
+
+/* the switch: two small mono labels, the one being read in cobalt and
+   underlined */
+.v2 .lang-switch {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.62em;
+  letter-spacing: 0.04em;
+  color: var(--sample);
+}
+
+.v2 .lang-switch button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.25em 0.35em;
+  cursor: pointer;
+}
+
+.v2 .lang-switch button[data-lang="en"],
+:root[data-post-lang="tr"] .v2 .lang-switch button[data-lang="tr"] {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+:root[data-post-lang="tr"] .v2 .lang-switch button[data-lang="en"] {
+  color: inherit;
+  text-decoration: none;
+}
+
+.v2 .lang-switch button:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .v2 .post-back .lnk:focus-visible {
   outline: 1px solid var(--blue);
   outline-offset: 3px;
