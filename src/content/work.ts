@@ -258,12 +258,12 @@ export const POSTS: readonly Post[] = [
     tr: {
       title: "Son sözü düz kod söylesin",
       summary:
-        "AI ile çalışan alıntı doğrulayıcımı dürüst tutan adım neden hiç AI değil?",
+        "AI ile çalışan alıntı doğrulayıcımı dürüst tutan adım neden AI değil?",
       body: [
         'Bir modelden sayfadaki bir cümleyi kopyalamasını istediğinizde, bazen sayfadakini değil, görmeyi beklediği cümleyi kopyalıyor. Said Who?\'da hızlı bir model her sayfayı okuyup alıntının geçtiği satırı kopyalıyor. Bir keresinde kopyaladığı cümleyi "toparlayıp" alıntının meşhur hâline çevirdi. Bütün işi "bu gerçekten sayfada var mı?" sorusunu cevaplamak olan bir araç için bundan kötü bir hata olamaz.',
-        "O yüzden okuyuculardan sonraki adım AI değil, düz TypeScript. Kopyalanan cümleyi ya da ona çok yakın bir eşleşmeyi sayfanın kendi metninde arıyor; büyük-küçük harfi, aksanları, noktalamayı ve araya karışmış dipnot numaralarını yok sayıyor. Cümlenin gerçekten o söz olduğunu, sayfadaki başka bir satır olmadığını da kontrol ediyor. Sayfada olmayan bir cümleye ikna edilemiyor.",
-        "Hakem model de yalnızca bu kontrolden geçen sayfaları görüyor. Kararın kaynak gösterdiği her sayfayı kod kontrol ediyor. Biri doğrulanmamışsa karar kenara konup yeniden yazılıyor; yani doğrulanmamış bir sayfaya dayanan bir karar hiçbir zaman gösterilmiyor.",
-        "Öbür tuzak tarihlerdi. Sayfalar yıllarla dolu: doğum ve ölüm yılları, birinin o sözü söylediği varsayılan yıl, bir kitabın basıldığı değil yazıldığı yıl. Kontrol adımı bir tarihi yalnızca sayfadaki yeri bir anlam taşıyorsa tutuyor: başlıkta, sayfanın başına yakın ya da cümlenin hemen yanında.",
+        "O yüzden okuyuculardan sonraki adım AI değil, düz TypeScript. Kopyalanan cümleyi ya da ona çok yakın bir eşleşmeyi sayfanın kendi metninde arıyor; büyük-küçük harfi, aksanları, noktalamayı ve araya karışmış dipnot numaralarını yok sayıyor. Cümlenin gerçekten o söz olduğunu, sayfadaki başka bir satır olmadığını da kontrol ediyor. Ona sayfada olmayan bir cümleyi kabul ettirmek mümkün değil.",
+        "Ardından hakem model yalnızca bu kontrolden geçen sayfaları görüyor. Kararın kaynak gösterdiği her sayfayı kod kontrol ediyor. Biri doğrulanmamışsa karar kenara konup yeniden yazılıyor; yani doğrulanmamış bir sayfaya dayanan bir karar hiçbir zaman gösterilmiyor.",
+        "Öbür tuzak tarihlerdi. Sayfalar yıllarla dolu: doğum ve ölüm yılları, birinin o sözü söylediği varsayılan yıl, bir kitabın basıldığı değil yazıldığı yıl. Kontrol adımı bir tarihi yalnızca sayfadaki yeri bir şey ifade ediyorsa tutuyor; örneğin başlıkta, sayfanın başlarında ya da cümlenin hemen yanında.",
         'Benim çıkardığım ders şu: kontrol etmek, güvenmekten iyidir. Sistemin en işe yarar parçası, bulamadığı kanıtı kabul etmeyen o sıkıcı kod. Dürüst cevap da çoğu zaman "tartışmalı" ya da "bilinen bir kaynak yok"; iyi bir araç bunu da söyleyebilmeli.',
       ],
     },
@@ -284,14 +284,14 @@ export const POSTS: readonly Post[] = [
     tr: {
       title: "Küçük modeller okur, büyükler karar verir",
       summary:
-        "Her modeli kendisine uyan adıma koyunca, en büyük modelle aynı sayıda doğru karara fiyatın onda biriyle ulaştım.",
+        "Her modeli kendine uyan adıma koyunca, en büyük modelle aynı sayıda doğru karara fiyatın onda biriyle ulaştım.",
       body: [
         "Said Who? alıntı başına yaklaşık 18 model çağrısı yapıyor. Hepsini en büyük modelde çalıştırmak kolay bir tercih olurdu, ama pahalı bir tercih.",
-        "Bu yüzden işi böldüm: küçük ve hızlı bir model (Nemotron 3.5 Lightning) her çalıştırmada 20 sayfaya kadar okuyor, çünkü bu adımın ucuz olması gerekiyor; orta boy bir model karar veriyor; en büyüğü aramaları planlıyor ve yalnızca bir karar kontrolden geçemezse devreye giriyor.",
-        "12 Ekim'de 20 alıntılık test setinde bu karışım 20 karardan 14'ünü doğru verdi; bu, her adıma en büyük modeli koymakla aynı sonuç, üstelik maliyetin yaklaşık onda birine. En erken tarihi ise en büyük model yine daha sık buldu: 19 alıntının 12'sinde, karışımın 9'una karşı.",
-        "Bir değişiklik maliyeti artırdı ama bir arızayı giderdi: orta boy model 34 denemenin 7'sinde bozuk bir plan döndürdü; ya aramalarına başıboş markup karışıyordu ya da ortada aranacak işe yarar bir şey kalmıyordu. En büyük modelin 34 planında bu hiç olmadı, o yüzden planlamayı bir üst modele taşıdım. Bir alıntının maliyetinin yaklaşık %70 artmasının ($0.0076'ya karşı $0.0045) asıl sebebi bu; yine de token maliyeti bir sentin altında kaldı.",
-        'Bu modellerle yeni başlayan birine söyleyeceğim iki şey var: "thinking" varsayılan olarak açık ve bütün token bütçesini yiyebiliyor, bu yüzden kısa, yapılandırılmış bir cevap boş dönebiliyor; thinking açıkken aynı alıntının iki çalıştırması aynı çalıştırma değil, yani bir düzeltmeye güvenmeden önce birkaç kez ölçmeniz gerekiyor.',
-        "Token Factory OpenAI API'siyle konuştuğu için bir adımı başka bir modele taşımak, tek bir model ID'sini değiştirmek demekti. Hangi modelin nereye ait olduğunu tahmin etmek yerine deneyip bulmayı bu kadar ucuz yapan da buydu.",
+        "Bu yüzden işi böldüm: küçük ve hızlı bir model (Nemotron 3.5 Lightning) her çalıştırmada 20 sayfaya kadar okuyor, çünkü bu adımın ucuz olması gerekiyor; orta boy bir model karar veriyor; en büyüğü aramaları planlıyor ve yalnızca karar kontrolden geçemediğinde devreye giriyor.",
+        "12 Ekim'de 20 alıntılık test setinde bu karışım 20 karardan 14'ünü doğru verdi; bu, her adıma en büyük modeli koymakla aynı sonuç, üstelik maliyetin yaklaşık onda biriyle. En erken tarihi ise en büyük model yine daha sık buldu: 19 alıntının 12'sinde; karışım 9'unda.",
+        "Bir model değişikliği maliyeti artırdı ama bir arızayı giderdi: orta boy model 34 denemenin 7'sinde bozuk bir plan döndürdü; ya aramalarına başıboş markup karışıyordu ya da planda aranabilecek işe yarar bir şey olmuyordu. En büyük modelin 34 planında bu hiç olmadı, o yüzden planlamayı bir üst modele taşıdım. Bir alıntının maliyetinin yaklaşık %70 artmasının ($0.0076'ya karşı $0.0045) asıl sebebi bu; yine de token maliyeti bir sentin altında kaldı.",
+        'Bu modellerle çalışmaya yeni başlayan birine söyleyeceğim iki şey var: "thinking" varsayılan olarak açık ve bütün token bütçesini yiyebiliyor, bu yüzden kısa, yapılandırılmış bir cevap boş dönebiliyor; thinking açıkken aynı alıntıyla yapılan iki çalıştırma birbirinin aynısı olmuyor, yani bir düzeltmeye güvenmeden önce birkaç kez ölçmeniz gerekiyor.',
+        "Token Factory OpenAI API'siyle uyumlu olduğu için bir adımı başka bir modele taşımak, tek bir model ID'sini değiştirmek demekti. Hangi modelin hangi adıma uyduğunu tahmin etmek yerine deneyerek bulmayı ucuzlatan da buydu.",
       ],
     },
   },
