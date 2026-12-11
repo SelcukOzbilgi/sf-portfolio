@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BoardFolder } from "@/components/board";
 import { ACT_MS, type Act, PetCat } from "@/components/istanbul/pet-cat";
+import { Linked } from "@/components/linked";
 import { Page } from "@/components/page";
 import { Rule } from "@/components/sketch";
 import { Surfer } from "@/components/surfer";
@@ -190,7 +191,7 @@ export default function LifePage() {
                 {slice.body.map((para, k) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
                   <p key={k} className="tx">
-                    {para}
+                    <Linked text={para} seed={211 + i * 5 + k * 7} />
                   </p>
                 ))}
               </li>

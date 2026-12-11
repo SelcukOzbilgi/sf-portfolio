@@ -1,6 +1,7 @@
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { TrailingDots } from "@/components/dots";
+import { Linked } from "@/components/linked";
 import { Page } from "@/components/page";
 import {
   type Hover,
@@ -201,7 +202,7 @@ export function StoryItem({ story }: { story: Story }) {
       {story.body.map((para, k) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
         <p key={k} className="tx">
-          {para}
+          <Linked text={para} seed={191 + k * 7} />
         </p>
       ))}
     </li>

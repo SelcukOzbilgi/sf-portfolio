@@ -45,7 +45,7 @@ export const PARTS: readonly Part[] = [
     path: WORK_PART_PATH.hackathons,
     label: "Hackathons",
     sign: "laptop",
-    line: "What I built over a weekend, and what happened there",
+    line: "What I built at hackathons, and what happened there",
     lead: "Built at",
     name: "hackathons.",
   },
@@ -141,7 +141,7 @@ export const HACKATHONS: readonly WorkRow[] = [
 export type Story = {
   /** the event, e.g. "Some Hackathon 2025" */
   event: string;
-  /** yyyy-mm-dd, the day it ended */
+  /** yyyy-mm-dd, the day the story is about */
   date: string;
   title: string;
   /** a paragraph a string */
@@ -152,15 +152,38 @@ export type Story = {
 
 // hackathons: stories from the events, newest first
 export const STORIES: readonly Story[] = [
-  // TODO(efe): sample story, replace with a real one (or delete)
   {
-    event: "Hackathon Name 2025",
-    date: "2025-10-26",
-    title: "What happened in those 48 hours",
+    event: "Nebius x NVIDIA Global AI Hackathon",
+    date: "2026-10-28",
+    title: "Three weeks of chasing quotes",
     body: [
-      "A few lines on the event: who you built with, what you set out to make, what broke at three in the morning, and what you'd do differently.",
+      "Quotes travel. Each time one is shared it can lose a word, gain one, or pick up a more famous name. Ask a chatbot where it came from and you get a confident answer, sometimes with a source that doesn't exist. I wanted a tool that reads the pages first and only then says what it found.",
+      "So for the Nebius x NVIDIA Global AI Hackathon I built Said Who? on my own in October. The first commit went in on 5 October. On 24 October it reached version 1.0.0, the version I submitted.",
+      'It runs six steps: a planner, web search, readers, a checker, a "genealogist" that follows the older books a page cites, and a judge. Every model call goes to an NVIDIA Nemotron model on Nebius Token Factory.',
+      "I sent it in on Devpost on 28 October 2026, with a two-minute demo video. The results are still pending; they're due around 25 January 2027.",
     ],
-    sample: true,
+  },
+  {
+    event: "Nebius x NVIDIA Global AI Hackathon",
+    date: "2026-10-24",
+    title: "Version 1.0.0, then the fine print",
+    body: [
+      "Version 1.0.0 was tagged on 24 October, six days before the 30 October deadline.",
+      "In the last week I wrote the README's model section, which shows which model does which step, and why, and a summary of what worked and what didn't in the tools.",
+      "I also had another AI (OpenAI Codex) check the docs against the code.",
+    ],
+  },
+  {
+    event: "Nebius x NVIDIA Global AI Hackathon",
+    date: "2026-10-14",
+    title: "The run that scored worse",
+    body: [
+      "On 12 October I ran the whole test set of 20 quotes three ways: with the app's mix of models, with the largest model on every step, and with the small model (Nemotron 3.5 Lightning). The app's mix got 14 of 20 verdicts right, the same as the largest model, at about a tenth of the cost.",
+      "Two days and a pile of fixes later, I ran it a third time and got 13 of 20. Four quotes went from wrong to right, and five went from right to wrong.",
+      "The fixes weren't useless. With thinking on, the planner and the judge sample a little differently every time, so two runs of the same quote share only a few searches. One run per quote can't tell a fix from chance.",
+      "So I also started re-judging: I took the evidence saved from the earlier runs and judged it again, three times each. Right dates went from 70 to 100 of 192.",
+      "I also kept ten quotes hidden until the third run, on 14 October, so none of them shaped the code. All ten came back right. Ten is a small sample, and the README says so.",
+    ],
   },
 ];
 

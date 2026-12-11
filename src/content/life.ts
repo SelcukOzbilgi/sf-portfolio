@@ -5,9 +5,9 @@
  *   a note is a line or two about what you're up to, with no title;
  *   a post has a title and as many paragraphs as it needs.
  *
- * each string in `body` is one paragraph of plain text.
- *
- * TODO(efe): both entries below are samples. replace or delete them.
+ * each string in `body` is one paragraph of plain text. a bare
+ * "saidwho.online" in it is turned into a link to the site
+ * (components/linked.tsx).
  */
 
 export type Slice = {
@@ -22,25 +22,19 @@ export type Slice = {
 };
 
 export const SLICES: readonly Slice[] = [
-  // TODO(efe): sample note, replace or delete
   {
-    date: "2026-12-01",
+    date: "2026-12-11",
     kind: "note",
     body: [
-      "Sample note. A line or two about what I'm up to this week: what I'm reading, where I had çay, what broke and got fixed.",
+      "Still waiting on the results for Said Who?, due around 25 January 2027. Meanwhile it's live at saidwho.online: replay ten finished cases, or run your own quote with your own Nebius and Tavily keys.",
     ],
-    sample: true,
   },
-  // TODO(efe): sample post, replace or delete
   {
-    date: "2026-11-18",
-    kind: "post",
-    title: "A sample post title",
+    date: "2026-10-28",
+    kind: "note",
     body: [
-      "This is a placeholder post, here to show how a longer piece looks on the page. Each paragraph is one string in the list.",
-      "A second paragraph, so the spacing between them shows too. Delete this entry once there's a real one above it.",
+      "Sent Said Who? in to the Nebius x NVIDIA hackathon today, two days before the deadline, with a two-minute demo.",
     ],
-    sample: true,
   },
 ];
 
