@@ -1,0 +1,1489 @@
+/* ------------------------------------------------------------------ */
+/* life: the glass folder (components/ui/glass-folder-cards), and the   */
+/* board it opens (components/board); set in the system's sans          */
+/* ------------------------------------------------------------------ */
+
+.v2 .life-main {
+  position: relative;
+}
+
+/* with no room beside the slices, the folder sits over them, with room
+   before the first one */
+.v2 .board-folder-wrap {
+  position: relative;
+  width: fit-content;
+  margin-top: 0.6em;
+}
+
+.v2 .board-folder-wrap + :is(.slices, .tx) {
+  margin-top: 2.4em;
+}
+
+/* with room, out to the left of them, level with the first one: its
+   middle halfway between the window's left edge and the text. the
+   column is centred, so that gutter is (100vw - 100%) / 2, and half of
+   it, measured back from the column's edge, is (100% - 100vw) / 4 */
+@media (min-width: 1280px) {
+  .v2 .board-folder-wrap {
+    position: absolute;
+    top: 0;
+    left: calc((100% - 100vw) / 4);
+    translate: -50% 0;
+    margin: 0;
+  }
+
+  .v2 .board-folder-wrap + :is(.slices, .tx) {
+    margin-top: 2.6em;
+  }
+}
+
+/* the folder, made to look like a blue glass one: no words on it (its
+   button still says what it is), a bluer frost, white-edged photos */
+.v2 .board-folder-wrap .gf-label {
+  display: none;
+}
+
+/* the back: a flat, soft blue, as in the reference */
+.v2 .board-folder-wrap .gf-back {
+  background: linear-gradient(180deg, #6aa9f4 0%, #4f93ec 100%);
+}
+
+/* the front: milky frosted glass the photos blur through, barely blue */
+.v2 .board-folder-wrap .gf-front {
+  backdrop-filter: blur(20px) saturate(1.15);
+}
+
+.v2 .board-folder-wrap .gf-tint {
+  background: linear-gradient(
+    180deg,
+    rgb(238 245 255 / 0.42) 0%,
+    rgb(222 236 255 / 0.5) 50%,
+    rgb(206 226 252 / 0.58) 100%
+  );
+}
+
+/* the front leans out a touch at rest and falls forward when pointed at;
+   the whole folder (back, photos and front together) turns a few degrees
+   to one side meanwhile, and straightens again after */
+.v2 .board-folder-wrap .gf-root {
+  --gf-hinge: -8deg;
+}
+
+.v2 .board-folder-wrap .gf-root:is(:hover, :focus-within) {
+  --gf-hinge: -40deg;
+}
+
+.v2 .board-folder-wrap .gf-tilt {
+  transform: perspective(1400px) rotateX(calc(var(--gf-py) * -3deg))
+    rotateY(calc(var(--gf-px) * 4deg + var(--gf-turn, 0deg)))
+    rotateZ(var(--gf-roll, 0deg));
+}
+
+.v2 .board-folder-wrap .gf-root:is(:hover, :focus-within) .gf-tilt {
+  --gf-turn: -6deg;
+  --gf-roll: -2deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .board-folder-wrap .gf-tilt,
+  .v2 .board-folder-wrap .gf-root:is(:hover, :focus-within) .gf-tilt {
+    transform: none;
+  }
+}
+
+/* the photos: upright cards with a white edge, down in the pocket with
+   only their tops showing; pointed at, they rise a little and fan out */
+.v2 .board-folder-wrap .gf-sheet {
+  --x: 40px;
+  --y: 16px;
+  --a: 9deg;
+  top: 6px;
+  left: 92px;
+  width: 156px;
+  height: 204px;
+  padding: 9px;
+  border-radius: 20px;
+  background: #f7f5ef;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  transform: translate(var(--x), var(--y)) rotate(var(--a));
+}
+
+.v2 .board-folder-wrap .gf-sheet-slot:nth-child(2) .gf-sheet {
+  --x: 3px;
+  --y: 8px;
+  --a: 2deg;
+}
+
+.v2 .board-folder-wrap .gf-sheet-slot:nth-child(3) .gf-sheet {
+  --x: -38px;
+  --y: 6px;
+  --a: -5deg;
+}
+
+.v2 .board-folder-wrap .gf-root:is(:hover, :focus-within) .gf-sheet {
+  --x: 54px;
+  --y: -14px;
+  --a: 15deg;
+}
+
+.v2
+  .board-folder-wrap
+  .gf-root:is(:hover, :focus-within)
+  .gf-sheet-slot:nth-child(2)
+  .gf-sheet {
+  --x: 4px;
+  --y: -22px;
+  --a: 1deg;
+}
+
+.v2
+  .board-folder-wrap
+  .gf-root:is(:hover, :focus-within)
+  .gf-sheet-slot:nth-child(3)
+  .gf-sheet {
+  --x: -52px;
+  --y: -26px;
+  --a: -12deg;
+}
+
+/* the art canvas carries its own size inline; the card's picture is smaller */
+.v2 .board-folder-wrap .gf-sheet-art {
+  inset: 9px 9px auto;
+  /* biome-ignore lint/complexity/noImportantStyles: over the component's inline size */
+  width: calc(100% - 18px) !important;
+  /* biome-ignore lint/complexity/noImportantStyles: over the component's inline size */
+  height: 142px !important;
+  border-radius: 13px;
+}
+
+.v2 .board-folder-wrap :is(.gf-sheet-head, .gf-sheet--art::after) {
+  display: none;
+}
+
+.v2 .board-folder-wrap .gf-hit:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -4px;
+  border-radius: 18px;
+}
+
+/* a small label by the folder while it's pointed at */
+.v2 .board-folder-tip {
+  position: absolute;
+  bottom: 22%;
+  left: 62%;
+  padding: 4px 8px;
+  border: 1px solid rgb(0 0 0 / 0.08);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.2);
+  color: #1f2226;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 4px;
+  transition:
+    opacity 0.2s,
+    translate 0.2s;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.v2 .board-folder-wrap:is(:hover, :focus-within) .board-folder-tip {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* the globe (components/ui/cobe-globe-polaroids): under the slices where
+   there's no room beside them; where there is, in the middle of the
+   empty space to their right, starting level with the first titled post
+   (--globe-top, measured in pages/life.tsx) and a little narrower than
+   that space, so the polaroids at its edge stay on screen */
+.v2 .life-globe {
+  margin: 3.2em auto 0;
+  width: min(280px, 100%);
+}
+
+@media (min-width: 1200px) {
+  .v2 .life-globe {
+    position: absolute;
+    top: var(--globe-top, 0px);
+    bottom: 0;
+    left: calc(100% + (100vw - 100%) / 4);
+    translate: -50% 0;
+    width: min(280px, calc((100vw - 100%) / 2 - 56px));
+    margin: 0;
+  }
+
+  .v2 .life-globe-stick {
+    position: sticky;
+    top: 12vh;
+  }
+}
+
+.v2 .globe {
+  position: relative;
+  aspect-ratio: 1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.v2 .globe-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  /* on touch screens a sideways drag turns it, an up-and-down one scrolls */
+  touch-action: pan-y;
+}
+
+.v2 .globe-canvas[data-ready] {
+  opacity: 1;
+}
+
+.v2 .globe-canvas[data-dragging] {
+  cursor: grabbing;
+}
+
+/* a polaroid, hung just above its place; faded and blurred while the place
+   is round the back */
+/* a fixed size: placed by its left edge, near the globe's right side it
+   would otherwise shrink to fit what's left of the box */
+.v2 .globe-pin {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 72px;
+  padding: 6px 6px 22px;
+  background: #fff;
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0.15),
+    0 1px 2px rgb(0 0 0 / 0.1);
+  translate: -50% calc(-100% - 8px);
+  transform: rotate(var(--rotate));
+  opacity: 0;
+  filter: blur(8px);
+  pointer-events: none;
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
+}
+
+.v2 .globe-pin[data-front] {
+  opacity: 1;
+  filter: none;
+}
+
+/* with anchor positioning cobe places the anchors, and says (with
+   --cobe-visible-<id>, through --shown) which face us */
+.v2 .globe[data-anchored] .globe-pin {
+  bottom: anchor(top);
+  left: anchor(center);
+  margin-bottom: 8px;
+  translate: -50% 0;
+  opacity: var(--shown, 0);
+  filter: blur(calc((1 - var(--shown, 0)) * 8px));
+}
+
+.v2 .globe-pin img {
+  display: block;
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+}
+
+.v2 .globe-pin span {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  left: 0;
+  color: #333;
+  font-family: system-ui, sans-serif;
+  font-size: 0.5rem;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 :is(.globe-canvas, .globe-pin) {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* the board: a sheet of warm paper over the dimmed page, photos tied  */
+/* round a record in the middle (components/board)                    */
+/* ------------------------------------------------------------------ */
+
+.v2 dialog.board {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-text), "Iowan Old Style", Georgia, serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* the page under the board: a flat dim with a thin warm paper wash that
+   softens it; no backdrop-filter, so zoom and resize never re-blur the
+   whole page (Round 8o) */
+.v2 dialog.board::backdrop {
+  background:
+    linear-gradient(rgb(247 246 242 / 0.22), rgb(247 246 242 / 0.22)),
+    rgb(18 22 28 / 0.4);
+}
+
+.v2 .board-wrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.v2 .board-sheet {
+  position: relative;
+  width: min(1400px, 100%);
+  height: 100%;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #f7f6f2;
+  box-shadow:
+    0 32px 90px -24px rgb(15 20 30 / 0.32),
+    0 8px 24px -12px rgb(15 20 30 / 0.18),
+    inset 0 0 0 1px rgb(255 255 255 / 0.6);
+}
+
+/* the paper: a soft light from the top and a faint grid of dots */
+.v2 .board-surface {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      120% 70% at 50% 0%,
+      rgb(255 255 255 / 0.85),
+      transparent 60%
+    ),
+    radial-gradient(circle, rgb(20 20 20 / 0.07) 1px, transparent 1.3px) 0 0 /
+    24px 24px,
+    #f7f6f2;
+}
+
+.v2 .board-head {
+  position: absolute;
+  top: 26px;
+  left: 30px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.v2 .board-head h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.v2 .board-head p {
+  margin: 4px 0 0;
+  white-space: nowrap;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.4;
+  color: #747a82;
+}
+
+.v2 .board-shut {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(20 20 20 / 0.1);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px -2px rgb(15 20 30 / 0.16);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.v2 .board-shut:hover {
+  border-color: rgb(20 20 20 / 0.22);
+  background: #fbfaf7;
+}
+
+.v2 .board-shut svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.v2 :is(.board-shut, .pin-card, .board-eject):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* where the board lays the photos out (they can be put anywhere on the
+   sheet from here). motion.ts sets the scale (--s), the turntable's
+   height (--z) and how wide what's under it is (--uw). its own stacking:
+   the photos come
+   up over the header's words, never over the cross or reset (round 8e,
+   at the end) */
+.v2 .board-area {
+  --s: 1;
+  --z: 232px;
+  --uw: 248px;
+  position: absolute;
+  inset: 96px 28px 24px;
+  isolation: isolate;
+}
+
+/* the turntable in the middle (round 8h): --z is the height of its wooden
+   plinth, and it's 1.2354 times as wide (arrange.ts DECK_ASPECT); its
+   picture runs a little past that box for its soft shadow */
+.v2 .board-zone {
+  position: absolute;
+  top: calc(50% - 30px);
+  left: 50%;
+  z-index: 1;
+  width: calc(var(--z) * 1.2354);
+  height: var(--z);
+  translate: -50% -50%;
+  transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v2 .board-zone[data-hot] {
+  scale: 1.02;
+}
+
+/* the deck, and its tonearm laid back over the record (the same canvas) */
+.v2 :is(.board-deck, .board-arm) {
+  position: absolute;
+  top: -0.713%;
+  left: -0.577%;
+  width: 105.196%;
+  max-width: none;
+  height: 106.134%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* the record on the platter (motion.ts DISC_X, DISC_Y and DISC: the same
+   circle, which is where a photo is let go to play) */
+.v2 .board-record {
+  position: absolute;
+  top: 0.809%;
+  left: 1.708%;
+  width: 76.878%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* lit up while a photo is held over it: a cobalt ring round the record */
+.v2 .board-record::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgb(31 79 255 / 0.6),
+    0 0 30px 6px rgb(31 79 255 / 0.24);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.v2 .board-zone[data-hot] .board-record::after {
+  opacity: 1;
+}
+
+/* it turns while a song plays (33 rpm) and stops where it is otherwise,
+   loading, paused, ended or not found */
+.v2 .board-disc {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  user-select: none;
+  animation: board-spin 1.8s linear infinite paused;
+}
+
+.v2 .board-zone[data-playing] .board-disc {
+  animation-play-state: running;
+}
+
+@keyframes board-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* under the record: what to do, or what's playing */
+.v2 .board-under {
+  position: absolute;
+  top: calc(50% - 30px + var(--z) / 2 + 14px);
+  left: 50%;
+  z-index: 1;
+  width: var(--uw);
+  translate: -50% 0;
+  text-align: center;
+}
+
+.v2 .board-hint {
+  margin: 0;
+  font-size: 13.5px;
+  font-style: italic;
+  line-height: 1.45;
+  color: #80858c;
+}
+
+.v2 .board-hint-hot,
+.v2 .board-zone[data-hot] + .board-under .board-hint-idle {
+  display: none;
+}
+
+.v2 .board-zone[data-hot] + .board-under .board-hint-hot {
+  display: inline;
+  color: var(--blue);
+}
+
+.v2 .board-now {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  /* (round 8r: no taller than it was before the badge, so the photos
+     round the record keep their places) */
+  padding: 4px 4px 0 10px;
+  /* (the paper is drawn under it: the ticket, and its stub at the end) */
+  border: 1px solid #0000;
+  text-align: left;
+  isolation: isolate;
+  animation: board-now-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  --stubw: 24px;
+}
+
+/* round 8v: a ticket, on the photos' own paper. round 8x: with a song it
+   has a stub at its end, past a dotted line with a hole punched at each
+   end of it (the board shows through); the stub tears off (tear.ts), and
+   the ticket keeps its torn edge */
+.v2 .board-now::before {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid rgb(20 20 20 / 0.11);
+  border-radius: 14px;
+  background: #fffdf9;
+  content: "";
+}
+
+.v2 .board-now[data-song] {
+  padding-right: calc(var(--stubw) + 2px);
+}
+
+.v2 .board-now[data-song]::before {
+  right: calc(var(--stubw) - 1px);
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+  mask:
+    radial-gradient(circle 4px at 100% 0, #0000 96%, #000) top / 100% 51%
+    no-repeat,
+    radial-gradient(circle 4px at 100% 100%, #0000 96%, #000) bottom / 100% 51%
+    no-repeat;
+}
+
+/* the stub: held to tear it off (no scrolling, no card picked up) */
+.v2 .board-tab {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  bottom: -1px;
+  width: var(--stubw);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.v2 .board-tab[data-held] {
+  cursor: grabbing;
+}
+
+/* (more to take hold of than there is to see: above, below and past it) */
+.v2 .board-tab::before {
+  position: absolute;
+  inset: -8px -14px -8px 0;
+  content: "";
+}
+
+/* its paper (twice: the part still on, and the part coming away), with
+   the ticket's marks on it, set along it */
+.v2 .board-stub {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid rgb(20 20 20 / 0.11);
+  border-left: 0;
+  border-radius: 0 14px 14px 0;
+  background: #fffdf9;
+  mask:
+    radial-gradient(circle 4px at 0 0, #0000 96%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 4px at 0 100%, #0000 96%, #000) bottom / 100% 51%
+    no-repeat;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 6.5px;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  color: #9a917f;
+  white-space: nowrap;
+}
+
+/* (set along it, read from the bottom up) */
+.v2 .board-marks {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.v2 .board-stub b {
+  font-weight: 500;
+  color: #82796b;
+}
+
+/* the part coming away: only there while it is */
+.v2 .board-flap {
+  visibility: hidden;
+}
+
+.v2 .board-tab[data-tearing] .board-flap,
+.v2 .board-flap.board-piece {
+  visibility: visible;
+  /* (the light catching it as it curls away) */
+  background-image: linear-gradient(
+    90deg,
+    rgb(40 30 20 / calc(var(--curl, 0) * 0.14)),
+    #0000 70%
+  );
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / calc(var(--curl, 0) * 0.3)));
+}
+
+/* the dotted line it tears along, on the ticket's side; the holes the
+   tear has gone through are gone */
+.v2 .board-perf {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: -1px;
+  width: 1.5px;
+  background: repeating-linear-gradient(
+    rgb(20 20 20 / 0.24) 0 2.5px,
+    #0000 2.5px 5px
+  );
+  pointer-events: none;
+}
+
+/* the ticket's torn edge: paper fibres along where the stub was (tear.ts
+   draws them as far as the tear has gone) */
+.v2 .board-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 6px;
+  filter: drop-shadow(0.6px 0 0 rgb(20 20 20 / 0.18));
+  pointer-events: none;
+}
+
+.v2 .board-edge i {
+  position: absolute;
+  inset: 0;
+  background: #fffdf9;
+  clip-path: inset(0 100% 0 0);
+}
+
+/* a corner of the stub, lifted a little to say it comes off; more under a
+   hand */
+.v2 .board-tab::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 0 13px 0 0;
+  background: linear-gradient(225deg, #0000 50%, #efe9dc 50%, #fffdf9 78%);
+  box-shadow: -1px 1px 2px -1px rgb(40 30 20 / 0.35);
+  transform-origin: 0 100%;
+  transition: scale 0.18s ease-out;
+  content: "";
+}
+
+.v2 .board-tab:is(:hover, [data-held])::after {
+  scale: 1.45;
+}
+
+.v2 .board-tab[data-tearing]::after,
+.v2 .board-now[data-torn] .board-tab::after {
+  display: none;
+}
+
+/* torn off: the ticket's torn edge is all that's left of it */
+.v2 .board-now[data-torn] .board-tab {
+  pointer-events: none;
+}
+
+.v2 .board-now[data-torn] .board-stub:not(.board-flap),
+.v2 .board-now[data-torn] .board-perf {
+  display: none;
+}
+
+/* a stub coming away: over the photos */
+.v2 .board-under[data-tearing] {
+  z-index: 800;
+}
+
+/* what's playing is wider than the words under the record: as wide as
+   the room under it allows with the photos where the board puts them
+   (--ticket, board.tsx; round 8w). until that's known, 272 (any wider and
+   it reaches the photo beside the record at 1024) */
+.v2 .board-now {
+  --pill: var(--ticket, min(272px, calc(100vw - 48px)));
+  width: var(--pill);
+  margin-inline: calc((var(--uw) - var(--pill)) / 2);
+}
+
+/* (no song, no credit row under it) */
+.v2 .board-now:not([data-song]) {
+  padding-bottom: 4px;
+}
+
+.v2 .board-now[hidden],
+.v2 .board-hint[hidden] {
+  display: none;
+}
+
+@keyframes board-now-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* the song's cover, small; the bars sit on it (alone when there's none) */
+.v2 .board-art {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 18px;
+  height: 34px;
+}
+
+.v2 .board-art img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #eeede7;
+  box-shadow: inset 0 0 0 1px rgb(20 20 20 / 0.06);
+}
+
+/* round 8r: a row of its own under the song, across the ticket: the
+   preview's credit, small and quiet, and Apple's small badge (round 8x:
+   on the ticket itself, never on the stub), under a fine rule that fills
+   with ink as the song plays. (round 8y: a solid rule, not dots: dots are
+   where the ticket tears, and only the stub tears) */
+.v2 .board-foot {
+  display: flex;
+  flex: 0 0 calc(100% + 14px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 24px;
+  margin: 0 -4px 0 -10px;
+  /* (well clear of the stub: the credit is the ticket's, and stays when
+     the stub is torn off) */
+  padding: 0 18px 0 11px;
+  background:
+    linear-gradient(rgb(20 20 20 / 0.09), rgb(20 20 20 / 0.09)) 0 0 / 100% 1px
+    no-repeat content-box;
+}
+
+.v2 .board-courtesy {
+  overflow: hidden;
+  min-width: 0;
+  font-family: var(--font-text), Georgia, serif;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.4;
+  color: #82796b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Apple's small Apple Music badge (their hosted file), 14px high (Apple's
+   least is 12), 1.4px kept clear round it (a tenth of its height) inside
+   a 24px-high link; the image itself is never filtered, faded, clipped or
+   moved: the focus ring goes on the link round it */
+.v2 .board-apple {
+  display: block;
+  flex: none;
+  padding-block: 5px;
+  border-radius: 4px;
+  line-height: 0;
+  -webkit-user-drag: none;
+}
+
+.v2 .board-apple img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 14px;
+}
+
+.v2 .board-apple:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* four little bars: still until a song plays */
+.v2 .board-eq {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.v2 .board-eq i {
+  width: 3px;
+  height: 14px;
+  border-radius: 1.5px;
+  background: var(--blue);
+  opacity: 0.35;
+  transform: scaleY(0.25);
+  transform-origin: 50% 100%;
+}
+
+.v2 .board-now[data-playing] .board-eq i {
+  opacity: 1;
+  animation: board-eq 0.9s ease-in-out infinite;
+}
+
+.v2 .board-eq i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.v2 .board-eq i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.v2 .board-eq i:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
+@keyframes board-eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* on a cover: smaller, white, on a little dark patch */
+.v2 .board-art img + .board-eq {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  height: 10px;
+  gap: 1.5px;
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: rgb(15 18 24 / 0.45);
+}
+
+.v2 .board-art img + .board-eq i {
+  width: 2px;
+  height: 10px;
+  background: #fff;
+}
+
+/* the photo's words, how far into the song, and the song: its title and
+   who it's by on one line or (round 8x, where there's height: --tall,
+   board.tsx) each on its own. too long, a little smaller (board.tsx, not
+   under 9.5px), then an ellipsis (the whole of it is the line's title) */
+.v2 .board-now-text {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* (rows of fixed height, so the ticket never moves a pixel as the
+     words change) */
+  align-items: start;
+  column-gap: 6px;
+  min-width: 0;
+}
+
+.v2 .board-now-title,
+.v2 .board-now-song,
+.v2 .board-now-s,
+.v2 .board-now-a {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v2 .board-now-title {
+  grid-area: 1 / 1 / 2 / -1;
+  font-size: var(--ts, 14.5px);
+  line-height: 18.85px;
+  color: var(--ink);
+}
+
+.v2 .board-now-song {
+  grid-area: 2 / 1;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--fs, 10.5px);
+  /* (in px: the ticket keeps its height when the words get smaller) */
+  line-height: 15.75px;
+  color: #747a82;
+}
+
+.v2 .board-now[data-tall] .board-now-title {
+  line-height: 15.25px;
+}
+
+.v2 .board-now[data-tall] .board-now-song {
+  display: contents;
+}
+
+.v2 .board-now[data-tall] .board-now-s {
+  grid-area: 2 / 1 / 3 / -1;
+  line-height: 11.75px;
+}
+
+.v2 .board-now[data-tall] .board-now-a {
+  grid-area: 3 / 1;
+  line-height: 11.75px;
+}
+
+.v2 .board-now[data-tall] .board-now-sep {
+  display: none;
+}
+
+.v2 .board-now-time {
+  grid-area: 2 / 2;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 15.75px;
+  font-variant-numeric: tabular-nums;
+  color: #9a9fa6;
+}
+
+.v2 .board-now[data-tall] .board-now-time {
+  grid-area: 3 / 2;
+  line-height: 11.75px;
+}
+
+.v2 .board-now:not([data-song]) .board-now-time,
+.v2 .board-now[data-sound="error"] .board-now-time {
+  display: none;
+}
+
+/* a stopped song: start it again from here (34px to press, like the
+   cross beside it, a small blue round play in it) */
+.v2 .board-again {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.v2 .board-again::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: rgb(31 79 255 / 0.1);
+  transition: background-color 0.15s;
+}
+
+.v2 .board-again:hover::before {
+  background: rgb(31 79 255 / 0.18);
+}
+
+.v2 .board-again:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+.v2 .board-again svg {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+/* a 34px place to press (round 8r: 44 left no room for the credit row),
+   a smaller round cross in it */
+.v2 .board-eject {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.v2 .board-eject::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: rgb(20 20 20 / 0.06);
+  transition: background-color 0.15s;
+}
+
+.v2 .board-eject:hover::before {
+  background: rgb(20 20 20 / 0.11);
+}
+
+.v2 .board-eject svg {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* how far through the song (only once there is one): the tear's dots
+   filling with ink, cut (not squeezed, so they stay in step with the
+   dots under them) */
+.v2 .board-progress {
+  position: absolute;
+  right: 9px;
+  bottom: 23px;
+  left: 11px;
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.45;
+  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
+  /* (on the credit row's edge: never in the way of Apple's link) */
+  pointer-events: none;
+}
+
+.v2 .board-now[data-song] .board-progress {
+  right: calc(var(--stubw) + 16px);
+}
+
+.v2 .board-now:not([data-song]) .board-progress {
+  display: none;
+}
+
+/* the strings, behind the photos, and the pins they're tied with, above */
+.v2 :is(.board-strings, .board-pins) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.v2 .board-strings {
+  z-index: 2;
+}
+
+.v2 .board-pins {
+  z-index: 900;
+}
+
+.v2 .board-strings path {
+  fill: none;
+  stroke: rgb(184 92 124 / 0.45);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  transition:
+    stroke 0.15s,
+    stroke-width 0.15s;
+}
+
+/* the strings of the photo in hand */
+.v2 .board-strings path[data-on] {
+  stroke: rgb(184 92 124 / 0.75);
+  stroke-width: 1.5;
+}
+
+.v2 .board-pins circle {
+  fill: #c2577f;
+  stroke: #fffdf9;
+  stroke-width: 1.2;
+}
+
+/* a photo, printed: a white edge, a tight shadow; motion.ts places it */
+.v2 .pin-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: calc(var(--w) * var(--s) * 1px);
+  height: calc(var(--h) * var(--s) * 1px);
+  padding: clamp(3.5px, calc(6px * var(--s)), 6px);
+  border: 0;
+  border-radius: 9px;
+  background: #fffdf9;
+  box-shadow:
+    0 1px 2px rgb(24 28 34 / 0.14),
+    0 5px 12px -4px rgb(24 28 34 / 0.16),
+    0 16px 28px -16px rgb(24 28 34 / 0.2);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* lifted: a deeper, softer shadow */
+.v2 .pin-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow:
+    0 3px 6px rgb(24 28 34 / 0.12),
+    0 26px 44px -12px rgb(24 28 34 / 0.32);
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+
+.v2 .pin-card:hover::after {
+  opacity: 0.4;
+}
+
+.v2 .pin-card[data-lifted] {
+  cursor: grabbing;
+}
+
+.v2 .pin-card[data-lifted]::after {
+  opacity: 1;
+}
+
+.v2 .pin-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.v2 .pin-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
+}
+
+.v2 .pin-caption {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 3px;
+  font-size: clamp(11px, calc(13px * var(--s)), 13px);
+  font-style: italic;
+  line-height: 1.2;
+  color: #626a73;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+/* on the record, small: no caption (it's under the record instead); and
+   held over it, the caption gives way to the record's own words */
+.v2 .pin-card:is([data-on], [data-over]) .pin-caption {
+  opacity: 0;
+}
+
+@media (max-width: 700px) {
+  .v2 .board-wrap {
+    padding: 8px;
+  }
+
+  .v2 .board-sheet {
+    border-radius: 20px;
+  }
+
+  .v2 .board-head {
+    top: 18px;
+    left: 20px;
+  }
+
+  .v2 .board-head h2 {
+    font-size: 23px;
+  }
+
+  .v2 .board-head p {
+    font-size: 13px;
+  }
+
+  .v2 .board-shut {
+    top: 14px;
+    right: 14px;
+  }
+
+  .v2 .board-area {
+    inset: 80px 12px 12px;
+  }
+
+  .v2 .board-hint {
+    font-size: 12.5px;
+  }
+
+  /* a long caption wraps (arrange.ts allows for it); a string passing
+     behind it is cut back by a little of the paper round the letters */
+  .v2 .pin-caption {
+    width: max-content;
+    max-width: 88px;
+    white-space: normal;
+    text-shadow:
+      0 0 1px #f7f6f2,
+      0 0 2px #f7f6f2,
+      0 0 3px #f7f6f2,
+      0 0 4px #f7f6f2;
+  }
+}
+
+/* coming in: the sheet rises, the header and record fade up, the photos
+   come out of the folder (motion.ts) and show as they leave it; going,
+   it all sinks away before the dialog shuts */
+@media (prefers-reduced-motion: no-preference) {
+  .v2 dialog.board[open]::backdrop {
+    animation: board-fade 0.3s ease-out;
+  }
+
+  .v2 .board-sheet {
+    animation: board-sheet-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .v2 :is(.board-head, .board-zone, .board-under) {
+    animation: board-fade 0.35s ease-out 0.1s backwards;
+  }
+
+  .v2 :is(.board-strings, .board-pins) {
+    animation: board-fade 0.4s ease-out 0.2s backwards;
+  }
+
+  .v2 .pin-card {
+    animation: board-fade 0.22s ease-out backwards;
+    animation-delay: calc(40ms + var(--i) * 30ms);
+  }
+
+  .v2 dialog.board[data-closing]::backdrop {
+    animation: board-fade-out 0.26s ease-in forwards;
+  }
+
+  .v2 dialog.board[data-closing] .board-sheet {
+    animation: board-sheet-out 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@keyframes board-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes board-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes board-sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.97;
+  }
+}
+
+@keyframes board-sheet-out {
+  to {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.975;
+  }
+}
+
+/* reduced motion: nothing slides, turns or bobs */
+@media (prefers-reduced-motion: reduce) {
+  .v2
+    :is(
+      .board-zone,
+      .board-record::after,
+      .board-shut,
+      .board-eject::before,
+      .pin-card::after,
+      .pin-caption,
+      .board-strings path
+    ) {
+    transition: none;
+  }
+
+  .v2 :is(.board-disc, .board-eq i, .board-now),
+  .v2 .board-zone:is([data-full], [data-playing]) .board-disc,
+  .v2 .board-now[data-playing] .board-eq i {
+    animation: none;
+  }
+
+  .v2 .board-zone[data-hot] {
+    scale: none;
+  }
+}
+
+/* round 8e: a photo goes wherever it's put on the sheet, over the header
+   too. the board sits above the header's words; the cross (z-index 3) and
+   the header's reset stay above the photos */
+.v2 .board-area {
+  z-index: 2;
+}
+
+.v2 .board-head {
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.v2 .board-head h2 {
+  flex-basis: 100%;
+}
+
+/* put every photo back: quiet, beside the line under the title, with a
+   44px target round the word */
+.v2 .board-reset {
+  position: relative;
+  z-index: 4;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0 -14px 4px;
+  padding: 4px 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-style: italic;
+  color: #8b9198;
+  text-decoration: underline dotted rgb(20 20 20 / 0.25);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.15s;
+}
+
+.v2 .board-reset:hover {
+  color: var(--ink);
+}
+
+.v2 .board-reset:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .board-reset {
+    transition: none;
+  }
+}
+
+/* round 8k: the sheet clips, it never scrolls. a photo put partly off its
+   edge makes the content taller, and with overflow: hidden the sheet was
+   still a scroll box (scrollIntoView, focus or find could shift the whole
+   board up by that much, and the 40%-on-the-sheet rule with it). clip
+   keeps the paper fixed: what's on the sheet is what's on screen */
+.v2 .board-sheet {
+  overflow: clip;
+}
+
+/* round 8q: when a preview runs out the record slows to a stop (its speed
+   is set from the song's time in board.tsx), then the tonearm lifts a
+   little off it: hinged where it meets the arm drawn on the deck, a touch
+   larger (nearer) and turned a few degrees out from the groove. playing
+   again sets it back down. (only the cut-out lower arm moves: a full swing
+   to the rest would need the deck re-cut without its arm) */
+.v2 .board-arm {
+  transform-origin: 77.26% 35.77%;
+  transition:
+    rotate 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    scale 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.v2 .board-zone[data-lifted] .board-arm {
+  rotate: -3deg;
+  scale: 1.035;
+  transition-duration: 0.7s;
+  transition-delay: 0.15s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .board-arm,
+  .v2 .board-zone[data-lifted] .board-arm {
+    transition: none;
+  }
+}

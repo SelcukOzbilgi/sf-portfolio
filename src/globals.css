@@ -240,6 +240,46 @@ html {
   display: inline-block;
 }
 
+/* the three dots that end a sentence still being written (the front page's
+   "something I can't talk about yet"): each hops a little in turn, then
+   rests while the others go. it's only a nudge on top (translate), so the
+   line and the baseline never move; with motion turned down they sit
+   still. the last word comes along, so the dots never wrap on their own */
+.v2 .trail {
+  white-space: nowrap;
+}
+
+.v2 .hop > span {
+  display: inline-block;
+  animation: hop 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.v2 .hop > span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.v2 .hop > span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes hop {
+  0%,
+  30%,
+  100% {
+    translate: 0 0;
+  }
+
+  15% {
+    translate: 0 -0.22em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .hop > span {
+    animation: none;
+  }
+}
+
 .texture-defs {
   position: absolute;
   width: 0;
@@ -268,6 +308,12 @@ html {
   position: relative;
   display: inline-block;
   white-space: nowrap;
+}
+
+/* no email to copy yet (see CONTACT_EMAIL in utils/site.ts), or a name that
+   was never a button (the other pages) */
+.v2 .name[data-inert] {
+  cursor: auto;
 }
 
 .v2 .name-over {
@@ -407,7 +453,7 @@ html {
   object-fit: contain;
 }
 
-/* a one-colour shape used as a logo, tinted (the priceflag flag-bearer) */
+/* a one-colour shape used as a logo, tinted with css */
 .v2 .mark {
   display: inline-block;
   padding: 0.32em 0.26em 0.23em 0;
@@ -454,6 +500,15 @@ html {
   letter-spacing: 0.02em;
 }
 
+/* the number is drawing, not words: screen readers leave it out of the
+   link's name (the empty alt text after the slash), so "Shuflow" isn't
+   read as "Shuflow 87" */
+@supports (content: "" / "") {
+  .v2[data-marks="guide"] .lnk-t[data-w]::after {
+    content: attr(data-w) / "";
+  }
+}
+
 .v2[data-marks="guide"] .lnk-t {
   --line: var(--blue);
   padding-bottom: 0.1em;
@@ -479,6 +534,154 @@ html {
   margin: -0.4em 0 -0.27em;
   vertical-align: -0.16em;
   overflow: visible;
+}
+
+/*
+ * the tea glass by "slices of life" (Tea in components/sketch.tsx). at rest
+ * the spoon is up out of sight. on the link's hover, keyboard focus or a
+ * first tap (data-stir) it slides down into the glass, then stirs in small
+ * rounds while rings spread on the tea and the steam lifts. on the way out
+ * it slides back up from wherever it got to, so a quick in and out just
+ * turns the slide around. with motion turned down the spoon is simply there,
+ * still. lengths here are the drawing's own units.
+ */
+.v2 .tea :is(.tea-spoon, .tea-stir, .tea-rings ellipse, .tea-steam) {
+  transform-box: view-box;
+}
+
+.v2 .tea .tea-spoon {
+  opacity: 0;
+  transform: translate(2.4px, -9.5px);
+}
+
+.v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-spoon {
+  opacity: 1;
+  transform: none;
+}
+
+/* rounds about where the spoon leans on the rim, so the bowl circles low in
+   the glass and the handle sways above it */
+.v2 .tea .tea-stir {
+  transform-origin: 18px 9px;
+}
+
+.v2 .tea .tea-rings ellipse {
+  fill: none;
+  stroke: #7a2c0b;
+  stroke-width: 0.6;
+  opacity: 0;
+  transform-origin: 15px 12.6px;
+}
+
+.v2 .tea .tea-steam {
+  transform-origin: 15px 7px;
+}
+
+/* a mouse's hover only where there is one, so a tap doesn't leave it on */
+@media (hover: hover) {
+  .v2 .lnk:hover .tea .tea-spoon {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2 .tea .tea-spoon {
+    transition:
+      transform 380ms cubic-bezier(0.5, 0, 0.75, 0),
+      opacity 220ms ease 160ms;
+  }
+
+  .v2 .tea .tea-stir {
+    animation: tea-stir 900ms linear infinite paused;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-spoon {
+    transition:
+      transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 140ms ease;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-stir {
+    animation-play-state: running;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-rings ellipse {
+    animation: tea-ring 1.8s ease-out 420ms infinite;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-rings ellipse + ellipse {
+    animation-delay: 1.32s;
+  }
+
+  .v2 .lnk:is(:focus-visible, [data-stir]) .tea .tea-steam {
+    animation: tea-steam 1.6s ease-in-out infinite;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .v2 .lnk:hover .tea .tea-spoon {
+    transition:
+      transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 140ms ease;
+  }
+
+  .v2 .lnk:hover .tea .tea-stir {
+    animation-play-state: running;
+  }
+
+  .v2 .lnk:hover .tea .tea-rings ellipse {
+    animation: tea-ring 1.8s ease-out 420ms infinite;
+  }
+
+  .v2 .lnk:hover .tea .tea-rings ellipse + ellipse {
+    animation-delay: 1.32s;
+  }
+
+  .v2 .lnk:hover .tea .tea-steam {
+    animation: tea-steam 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes tea-stir {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(-1.1px, 0.35px) rotate(-6deg);
+  }
+  50% {
+    transform: translate(0, 0.7px) rotate(0deg);
+  }
+  75% {
+    transform: translate(1.1px, 0.35px) rotate(6deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes tea-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.35, 0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes tea-steam {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  50% {
+    opacity: 0.55;
+    transform: translate(0.4px, -1.4px) skewX(-6deg);
+  }
 }
 
 /*
@@ -553,16 +756,35 @@ html {
   cursor: default;
 }
 
+/* the phrase inside it that takes the focus: no focus box, the fan coming
+   out is the cue (as it was when the whole thing was the button) */
+.v2 .net-on {
+  outline: none;
+}
+
 .v2 :is(.fade, .net) {
   transition:
     filter 280ms ease,
     opacity 280ms ease;
 }
 
+/* (a :has can't hold another :has, so the focused phrase is named outright:
+   .net-on, the part of "the internet" that takes the focus) */
 .v2[data-stage="settled"]:has(
-    .net:is(:hover, :focus-visible, :has(:focus-visible))
-  )
-  .fade {
+  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open]),
+  .net-on:focus-visible
+)
+.fade {
+  filter: blur(3px);
+  opacity: 0.55;
+}
+
+/* the other phrase with a fan (the socials, or work's parts) goes with it */
+.v2[data-stage="settled"]:has(
+  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open]),
+  .net-on:focus-visible
+)
+.net:not(:hover, :focus-visible, :has(:focus-visible), [data-open]) {
   filter: blur(3px);
   opacity: 0.55;
 }
@@ -593,7 +815,7 @@ html {
   display: none;
 }
 
-.v2 .net:is(:hover, :focus-visible, :has(:focus-visible)) .dock {
+.v2 .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open]) .dock {
   pointer-events: auto;
 }
 
@@ -614,7 +836,9 @@ html {
     opacity 180ms ease;
 }
 
-.v2 .net:is(:hover, :focus-visible, :has(:focus-visible)) .dock-item {
+.v2
+  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open])
+  .dock-item {
   opacity: 1;
   transform: none;
   /* the springy curve overshoots, so they settle rather than stop */
@@ -635,7 +859,9 @@ html {
   transition: opacity 200ms ease;
 }
 
-.v2 .net:is(:hover, :focus-visible, :has(:focus-visible)) .dock::before {
+.v2
+  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open])
+  .dock::before {
   opacity: 0.92;
 }
 
@@ -670,10 +896,10 @@ html {
 }
 
 /* ------------------------------------------------------------------ */
-/* the horse and the bridge                                            */
+/* the cat and the bosphorus                                           */
 /* ------------------------------------------------------------------ */
 
-/* somewhere for the horse to run (see scenes.tsx) */
+/* somewhere for the cat to run (see scenes.tsx) */
 .v2 .scene {
   position: absolute;
   z-index: -1;
@@ -719,25 +945,25 @@ html {
   overflow: visible;
 }
 
-/* the horse and anything that rides along with her */
-.v2 .rider {
+/* the cat and anything that goes along with her */
+.v2 .runner {
   position: absolute;
   left: 0;
   bottom: calc(var(--u) * (var(--ground) - 1.5) * 1px);
   visibility: hidden;
 }
 
-.v2 .rider[data-here] {
+.v2 .runner[data-here] {
   visibility: visible;
 }
 
-.v2 .rider {
+.v2 .runner {
   transform-origin: 50% 100%;
 }
 
 /* how to make her jump, until you have */
-.v2 .rider-hint,
-.v2 .rider-count {
+.v2 .runner-hint,
+.v2 .runner-count {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 5px);
@@ -753,23 +979,30 @@ html {
   white-space: nowrap;
 }
 
-.v2 .rider-hint {
+.v2 .runner-hint {
   opacity: 0;
   animation: hint-in 500ms ease 5200ms forwards;
 }
 
-.v2 .rider-hint::after {
+.v2 .runner-hint::after {
   content: "space to jump";
 }
 
 @media (hover: none) {
-  .v2 .rider-hint::after {
+  .v2 .runner-hint::after {
     content: "tap to jump";
   }
 }
 
-.v2 .scene[data-jumped] .rider-hint {
+.v2 .scene[data-jumped] .runner-hint {
   display: none;
+}
+
+/* with motion turned down she sits still, so there's nothing to jump */
+@media (prefers-reduced-motion: reduce) {
+  .v2 .runner-hint {
+    display: none;
+  }
 }
 
 @keyframes hint-in {
@@ -779,12 +1012,12 @@ html {
 }
 
 /* how many she has cleared in a row */
-.v2 .rider-count:not([data-n]),
-.v2 .rider-count[data-n="00"] {
+.v2 .runner-count:not([data-n]),
+.v2 .runner-count[data-n="00"] {
   display: none;
 }
 
-.v2 .rider-count::after {
+.v2 .runner-count::after {
   content: "cleared " attr(data-n);
 }
 
@@ -854,13 +1087,13 @@ html {
   }
 }
 
-.v2 .rider .horse {
+/* the cat: every picture of her drawn once, one shown at a time (see
+   components/istanbul/cat.tsx). her box is 60 x 40, feet 1.5 off the bottom */
+.v2 .runner .cat {
   display: block;
-  height: calc(var(--u) * 42px);
-  aspect-ratio: 300 / 204;
-  background: url(/images/horse.png) 0 0 / 1200% 100% no-repeat;
-  /* printed with the same worn ink as the text */
-  filter: var(--texture, none);
+  height: calc(var(--u) * 40px);
+  aspect-ratio: 60 / 40;
+  overflow: visible;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1103,7 +1336,7 @@ html {
   animation: none;
 }
 
-/* the bridge as far as it got, and the horse at the end of it. --h is the
+/* the bridge as far as it got, and the cat at the end of it. --h is the
    strip's height: smaller on a narrow window, so the break stays in view */
 .v2 .lost-road {
   --h: min(calc(var(--u) * 150px), 29vw);
@@ -1121,15 +1354,16 @@ html {
   overflow: visible;
 }
 
-.v2 .lost-horse {
+/* .lost-road wins over the strip's own svg rule above: she's an svg too */
+.v2 .lost-road .lost-cat {
   position: absolute;
-  /* her feet on the deck, a little back from the edge */
+  /* sitting on the deck, a little back from the edge; her box is 60 x 40
+     with her feet 1.5 off the bottom, drawn to the deck's scale */
   left: calc(var(--h) * 352 / 142);
-  bottom: calc(var(--h) * 35.5 / 142);
-  height: calc(var(--h) * 42 / 142);
-  aspect-ratio: 300 / 204;
+  bottom: calc(var(--h) * 34 / 142);
+  width: auto;
+  height: calc(var(--h) * 40 / 142);
+  aspect-ratio: 60 / 40;
   translate: -100% 0;
-  /* the last picture on the plate: standing */
-  background: url(/images/horse.png) 100% 0 / 1200% 100% no-repeat;
-  filter: url(#tx-horse-0);
+  overflow: visible;
 }

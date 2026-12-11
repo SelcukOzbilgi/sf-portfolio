@@ -1,6 +1,8 @@
 import NextLink from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Dock, type DockItem, keepDockInView } from "@/components/dock";
+import { TrailingDots } from "@/components/dots";
+import { Bosphorus } from "@/components/istanbul/icon";
 import { LOOK, TEXT_FAMILY, TextureFilters } from "@/components/options";
 import {
   follow,
@@ -10,10 +12,24 @@ import {
 } from "@/components/pixel-preview";
 import { RulerIntro } from "@/components/ruler-intro";
 import { Scene } from "@/components/scenes";
-import { Bridge, Fountain, Globe, Sign, underline } from "@/components/sketch";
+import {
+  Case,
+  Fountain,
+  Globe,
+  Sign,
+  Tea,
+  underline,
+} from "@/components/sketch";
+import { PARTS } from "@/content/work";
 import { labelLinks } from "@/utils/label-links";
 import { copyText, shuffleText } from "@/utils/shuffle-text";
-import { AUTHOR_EMAIL } from "@/utils/site";
+import {
+  CONTACT_EMAIL,
+  LIFE_PATH,
+  PROFILES,
+  SHUFLOW,
+  WORK_PATH,
+} from "@/utils/site";
 
 /*
  * the whole site: a name and a few short paragraphs about right now, sized
@@ -40,105 +56,81 @@ type Link = {
   /** the mark already says the name, so don't print the text beside it */
   wordless?: boolean;
   /** or a drawing */
-  icon?: "fountain";
+  icon?: "fountain" | "case" | "tea";
   /** screenshot shown on hover, from public/images/previews */
   preview?: string;
   /** the page moves: there's a looping clip beside the screenshot */
   moving?: boolean;
+  /** a row that fans out above it, as the socials do over "the internet" */
+  fan?: readonly DockItem[];
 };
 /** a phrase that opens the socials when hovered */
 type Net = { net: string };
-type Token = string | Link | Net;
+/** the last word of a sentence, then three dots that hop one after
+ * another; kept on one line together */
+type Dots = { dots: string };
+type Token = string | Link | Net | Dots;
+
+// no public address yet (null, or left blank): the name is then plain text,
+// not a button
+const EMAIL = CONTACT_EMAIL?.trim() || null;
+const HAS_EMAIL = EMAIL !== null;
 
 const favicon = (domain: string) =>
   `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 
-const NAME = "Nithin.";
+const NAME = "Efe.";
 const GREETING = "Hey, I'm";
+
+// the three work pages, fanned out over "work" (see content/work.ts)
+const WORK_FAN: readonly DockItem[] = PARTS.map((p) => ({
+  label: p.label,
+  href: p.path,
+  sign: p.sign,
+}));
 
 const COPY: Token[][] = [
   [
-    "Everything I do is for the 8 year old & 80 year old version of myself. I'm active on ",
+    "I'm a founder in Istanbul, building AI-native products that quietly take the busywork off people's plates. I'm usually somewhere on ",
     { net: "the internet" },
-    " & on a gap year from ",
-    {
-      // "Cal" in the university's own script, in california gold
-      text: "Cal",
-      wordless: true,
-      mark: [
-        "https://upload.wikimedia.org/wikipedia/commons/8/8b/California_Golden_Bears_logo.svg",
-        "#fdb515",
-        1.44,
-      ],
-    },
     ".",
   ],
   [
-    "I'm building the future of dynamic pricing at ",
+    "Right now I'm building AI automation at ",
     {
-      text: "Priceflag",
-      href: "https://priceflag.org/",
-      // the flag-bearer from the priceflag logo, on his own
-      mark: ["/images/logos/priceflag-mark.svg", "#141414", 0.62],
-      preview: "priceflag",
-      moving: true,
+      text: SHUFLOW.name,
+      href: SHUFLOW.url,
+      logoSrc: "/images/logos/shuflow.png",
+      preview: "shuflow",
     },
-    ", and breaking AI agents at ",
-    {
-      text: "Idler",
-      href: "https://idler.ai/",
-      logo: "idler.ai",
-      preview: "idler-widget-factory",
-      moving: true,
-    },
-    " (YC S25).",
+    // TODO(efe): the next project stays unnamed until it ships. to name it,
+    // put back a link like Shuflow's above in place of these two pieces
+    // (how, and its logo and screenshot, are in unannounced/, outside
+    // public/)
+    ", and working on something I can't talk about ",
+    { dots: "yet" },
   ],
   [
-    "Outside of work, I ",
-    {
-      text: "travel",
-      href: "https://travel.nithinaruswamy.com/",
-      preview: "travel",
-      moving: true,
-    },
-    // the projects page is switched off for now (see next.config.ts)
-    ", play pickleball, and tend my ",
-    {
-      text: "Private Garden",
-      href: "https://studio.nithinaruswamy.com",
-      icon: "fountain",
-      preview: "private-garden",
-      moving: true,
-    },
+    "The full list of what I've built, and where, is under ",
+    { text: "work", href: WORK_PATH, icon: "case", fan: WORK_FAN },
+    ". Everything else ends up in ",
+    { text: "slices of life", href: LIFE_PATH, icon: "tea" },
     ".",
   ],
 ];
 
 const SOCIALS: readonly DockItem[] = [
   {
-    label: "Twitter",
-    href: "https://x.com/nithinaru",
+    ...PROFILES.x,
     drawing: "/images/logos/social-twitter.png",
   },
   {
-    label: "LinkedIn",
-    href: "https://www.linkedin.com/in/aruswamy",
+    ...PROFILES.linkedin,
     sign: "linkedin",
   },
   {
-    label: "GitHub",
-    href: "https://github.com/nithinaru",
+    ...PROFILES.github,
     drawing: "/images/logos/social-github.png",
-  },
-  {
-    label: "Cosmos",
-    href: "https://www.cosmos.so/nithinaru",
-    sign: "cosmos",
-  },
-  {
-    label: "Scholar",
-    href: "https://scholar.google.com/citations?user=jqQkW0AAAAAJ&hl=en&oi=ao",
-    sign: "scholar",
   },
 ];
 
@@ -279,7 +271,8 @@ export default function Home() {
   });
 
   /*
-   * clicking the name copies my email. the chip over its box, which normally
+   * clicking the name copies my email (only once there is one: see
+   * CONTACT_EMAIL in utils/site.ts). the chip over its box, which normally
    * gives the box's size, shuffles into "Email copied" (after the Available
    * pill on justinschueler.com) and shuffles back when the pointer leaves.
    */
@@ -309,7 +302,7 @@ export default function Home() {
   };
 
   const copyEmail = async (touch: boolean) => {
-    if (!(await copyText(AUTHOR_EMAIL))) return;
+    if (EMAIL === null || !(await copyText(EMAIL))) return;
     setCopied(true);
     say("Email copied");
     // nothing to stop hovering on a touch screen or the keyboard: go back
@@ -322,6 +315,77 @@ export default function Home() {
     setCopied(false);
     say(null);
   };
+
+  // "work" fans out its parts on hover and focus, as "the internet" does. a
+  // touch has no hover, so there the first tap opens the fan (instead of
+  // following the link) and a second one goes to the page; a tap anywhere
+  // else folds it away again
+  const [fanned, setFanned] = useState(false);
+  const fanTouch = useRef(false);
+  const fanRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!fanned) return;
+    const away = (e: PointerEvent) => {
+      if (!fanRef.current?.contains(e.target as Node)) setFanned(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [fanned]);
+
+  // the tea glass by "slices of life" stirs on hover and focus in css. a
+  // touch has no hover, so there the touch itself starts it, and it plays
+  // while the tap goes straight on to the page (one tap, never held up). a
+  // touch anywhere else, a cancelled touch, or coming back to this page
+  // (the back button, the browser's page cache) puts it back at rest
+  const [stirred, setStirred] = useState(false);
+  const stirRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!stirred) return;
+    const away = (e: PointerEvent) => {
+      if (!stirRef.current?.contains(e.target as Node)) setStirred(false);
+    };
+    const back = () => setStirred(false);
+    document.addEventListener("pointerdown", away);
+    window.addEventListener("pageshow", back);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("pageshow", back);
+    };
+  }, [stirred]);
+
+  // whether the socials over "the internet" are out, for aria-expanded. the
+  // css opens them (hover, keyboard focus), so this only reads what the css
+  // decided, a frame after anything that could change it; while they're out,
+  // a press or focus anywhere else is watched too, since a tap away fires
+  // nothing on the phrase itself
+  const netId = useId();
+  const netRef = useRef<HTMLSpanElement>(null);
+  const [netOpen, setNetOpen] = useState(false);
+  const syncNet = () =>
+    requestAnimationFrame(() => {
+      setNetOpen(
+        !!netRef.current?.matches(
+          ":hover, :focus-visible, :has(:focus-visible)",
+        ),
+      );
+    });
+  useEffect(() => {
+    if (!netOpen) return;
+    const check = () =>
+      requestAnimationFrame(() => {
+        setNetOpen(
+          !!netRef.current?.matches(
+            ":hover, :focus-visible, :has(:focus-visible)",
+          ),
+        );
+      });
+    document.addEventListener("pointerdown", check);
+    document.addEventListener("focusin", check);
+    return () => {
+      document.removeEventListener("pointerdown", check);
+      document.removeEventListener("focusin", check);
+    };
+  }, [netOpen]);
 
   // a selection only paints text, so logos and drawings are told when they're
   // inside one and paint the highlight themselves (see [data-picked] in css)
@@ -364,6 +428,8 @@ export default function Home() {
     const inner = (
       <>
         {l.icon === "fountain" ? <Fountain seed={71} /> : null}
+        {l.icon === "case" ? <Case seed={83} /> : null}
+        {l.icon === "tea" ? <Tea seed={97} /> : null}
         {l.mark ? (
           <span className="mark">
             <span
@@ -379,7 +445,7 @@ export default function Home() {
         ) : null}
         {logo ? (
           <span className="logo">
-            {/* biome-ignore lint/performance/noImgElement: tiny remote logo */}
+            {/* biome-ignore lint/performance/noImgElement: tiny logo */}
             <img src={logo} alt="" width={32} height={32} />
           </span>
         ) : null}
@@ -396,6 +462,55 @@ export default function Home() {
         <span key={key} className="lnk fade">
           {inner}
         </span>
+      );
+    }
+    if (l.href.startsWith("/") && l.fan) {
+      return (
+        // the link inside is the control; these only place and open the fan
+        // biome-ignore lint/a11y/noStaticElementInteractions: see above
+        <span
+          key={key}
+          ref={fanRef}
+          className="net fan"
+          data-open={fanned ? "" : undefined}
+          onPointerEnter={(e) => keepDockInView(e.currentTarget)}
+          onFocus={(e) => keepDockInView(e.currentTarget)}
+          onPointerDown={(e) => {
+            fanTouch.current = e.pointerType !== "mouse";
+          }}
+        >
+          <NextLink
+            className="lnk"
+            href={l.href}
+            onClick={(e) => {
+              // a click from the keyboard (detail 0) always goes through
+              if (e.detail === 0 || !fanTouch.current || fanned) return;
+              e.preventDefault();
+              keepDockInView(e.currentTarget.parentElement as HTMLElement);
+              setFanned(true);
+            }}
+          >
+            {inner}
+          </NextLink>
+          <Dock items={l.fan} />
+        </span>
+      );
+    }
+    if (l.href.startsWith("/") && l.icon === "tea") {
+      return (
+        <NextLink
+          key={key}
+          ref={stirRef}
+          className="lnk fade"
+          href={l.href}
+          data-stir={stirred ? "" : undefined}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "mouse") setStirred(true);
+          }}
+          onPointerCancel={() => setStirred(false)}
+        >
+          {inner}
+        </NextLink>
       );
     }
     if (l.href.startsWith("/")) {
@@ -436,26 +551,45 @@ export default function Home() {
     );
   };
 
+  // the phrase and the socials it opens sit side by side, as "work" and its
+  // fan do, so the phrase is named by its words alone and the links aren't
+  // inside a button. the phrase is focusable, so a tap or the keyboard opens
+  // the socials as well as a hover
   const net = (text: string, key: number) => (
-    // focusable, so a tap or the keyboard opens the socials as well as a hover
-    // biome-ignore lint/a11y/useSemanticElements: a real button can't hold the links
+    // these only place the fan and keep aria-expanded in step
+    // biome-ignore lint/a11y/noStaticElementInteractions: see above
     <span
       key={key}
+      ref={netRef}
       className="net"
-      role="button"
-      aria-haspopup="true"
-      tabIndex={0}
-      onPointerEnter={(e) => keepDockInView(e.currentTarget)}
-      onFocus={(e) => keepDockInView(e.currentTarget)}
+      onPointerEnter={(e) => {
+        keepDockInView(e.currentTarget);
+        syncNet();
+      }}
+      onPointerLeave={syncNet}
+      onFocus={(e) => {
+        keepDockInView(e.currentTarget);
+        syncNet();
+      }}
+      onBlur={syncNet}
     >
-      <Globe seed={31} />
+      {/* biome-ignore lint/a11y/useSemanticElements: an inline phrase, styled as text; a button would break the line's wrapping */}
       <span
-        className="lnk-t"
-        style={{ "--pen": underline(53) } as React.CSSProperties}
+        className="net-on"
+        role="button"
+        tabIndex={0}
+        aria-expanded={netOpen}
+        aria-controls={netId}
       >
-        <span className="tx">{text}</span>
+        <Globe seed={31} />
+        <span
+          className="lnk-t"
+          style={{ "--pen": underline(53) } as React.CSSProperties}
+        >
+          <span className="tx">{text}</span>
+        </span>
       </span>
-      <Dock items={SOCIALS} />
+      <Dock items={SOCIALS} id={netId} />
     </span>
   );
 
@@ -479,7 +613,7 @@ export default function Home() {
         } as React.CSSProperties
       }
     >
-      {/* the horse on the golden gate, along the bottom */}
+      {/* the cat on the bosphorus, along the bottom */}
       <Scene show={stage === "settled"} />
 
       <div className="v2-column" ref={columnRef}>
@@ -487,28 +621,37 @@ export default function Home() {
           <h1 ref={nameRef}>
             {/* the space is inside the run, so a selection is grainy across it */}
             <span className="tx">{words(GREETING, at)} </span>
-            {/* biome-ignore lint/a11y/useSemanticElements: a button can't sit inside the heading's text run */}
+            {/* a button only once there's an email to copy; it can't be a real
+                <button>, which can't sit inside the heading's text run */}
             <span
               className="name"
-              role="button"
-              tabIndex={0}
-              aria-label="Nithin. Copy my email address"
-              onClick={(e) => copyEmail(e.detail === 0 || lastTouch.current)}
-              onPointerDown={(e) => {
-                lastTouch.current = e.pointerType !== "mouse";
-              }}
-              onPointerLeave={putBack}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  copyEmail(true);
-                }
-              }}
+              data-inert={HAS_EMAIL ? undefined : ""}
+              {...(HAS_EMAIL
+                ? {
+                    role: "button",
+                    tabIndex: 0,
+                    "aria-label": `${NAME} Copy my email address`,
+                    onClick: (e: React.MouseEvent) =>
+                      copyEmail(e.detail === 0 || lastTouch.current),
+                    onPointerDown: (e: React.PointerEvent) => {
+                      lastTouch.current = e.pointerType !== "mouse";
+                    },
+                    onPointerLeave: putBack,
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        copyEmail(true);
+                      }
+                    },
+                  }
+                : {})}
             >
               <span className="tx">{words(NAME, at)}</span>
-              <output className="sr-only">
-                {copied ? "Email copied" : ""}
-              </output>
+              {HAS_EMAIL ? (
+                <output className="sr-only">
+                  {copied ? "Email copied" : ""}
+                </output>
+              ) : null}
               {/* a cobalt text box, as a design tool shows a selected
                   layer: outline, a handle on each corner, its size on a chip.
                   it's drawn once the opening is over (see .name-box) */}
@@ -520,17 +663,18 @@ export default function Home() {
               </span>
             </span>
           </h1>
-          {/* where i am, after locomotive.ca's footer: the bridge, the
-              coordinates stacked between arrows, and the state on a plate */}
+          {/* where i am, after locomotive.ca's footer: the bosphorus
+              bridge, the coordinates stacked between arrows, and the
+              country code on a plate */}
           <p className="where">
-            <Bridge seed={43} />
-            <span className="tx">San Francisco </span>
+            <Bosphorus seed={43} />
+            <span className="tx">Istanbul </span>
             <span className="coords">
-              <span>← 37.7749 →</span>
-              <span>→ 122.4194 ←</span>
+              <span>← 41.0082 →</span>
+              <span>→ 28.9784 ←</span>
             </span>
-            <span className="tx">California </span>
-            <Sign shape="box" label="CA" seed={9} />
+            <span className="tx">Türkiye </span>
+            <Sign shape="box" label="TR" seed={9} />
           </p>
         </header>
 
@@ -546,6 +690,9 @@ export default function Home() {
                   </span>
                 ) : "net" in t ? (
                   net(t.net, i)
+                ) : "dots" in t ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+                  <TrailingDots key={i} word={t.dots} className="fade" />
                 ) : (
                   link(t, i)
                 ),
