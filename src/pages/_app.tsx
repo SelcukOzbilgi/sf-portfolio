@@ -2,6 +2,7 @@ import { FONT_FACE_CSS } from "@/components/options";
 import { PROJECTS, SOCIALS } from "@/utils/constants";
 import {
   PAGE_META,
+  type PageMeta,
   SITE_DESCRIPTION,
   SITE_TITLE,
   SITE_URL,
@@ -31,8 +32,10 @@ export default function App({ Component, pageProps, router }: AppProps) {
   // each page is its own address to a search engine
   const path = router.asPath.split(/[?#]/)[0];
   const pageUrl = path === "/" ? SITE_URL : `${SITE_URL}${path}`;
-  // the front page speaks for the whole site; the others say what they are
-  const meta = PAGE_META[router.pathname];
+  // the front page speaks for the whole site; the others say what they are.
+  // a page made from content (a blog post) brings its own in its props
+  const meta: PageMeta | undefined =
+    pageProps.meta ?? PAGE_META[router.pathname];
   const title = meta?.title ?? SITE_TITLE;
   const description = meta?.description ?? SITE_DESCRIPTION;
 

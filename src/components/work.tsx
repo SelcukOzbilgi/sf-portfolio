@@ -17,12 +17,14 @@ import {
   type Part,
   type PartKey,
   type Post,
+  postPath,
+  postPreview,
   type Story,
   type Teaser,
   type Work,
   type WorkRow,
 } from "@/content/work";
-import { WORK_PATH } from "@/utils/site";
+import { WORK_PART_PATH, WORK_PATH } from "@/utils/site";
 
 /*
  * the pieces of the work pages: the hub at /work and its three parts,
@@ -209,32 +211,73 @@ export function StoryItem({ story }: { story: Story }) {
   );
 }
 
+/**
+ * a post in the blog's list: when, its title and a short preview. a post
+ * with a body of its own links to its page here (postPath); one that lives
+ * elsewhere links out, as before; one with neither is plain text
+ */
 export function PostItem({ post, seed }: { post: Post; seed: number }) {
-  const title = post.url ? (
+  const words = (
+    <span
+      className="lnk-t"
+      style={{ "--pen": underline(seed) } as React.CSSProperties}
+    >
+      <span className="tx">{post.title}</span>
+    </span>
+  );
+  const title = post.body?.length ? (
+    <NextLink className="lnk" href={postPath(post)}>
+      {words}
+    </NextLink>
+  ) : post.url ? (
     <a
       className="lnk"
       href={post.url}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <span
-        className="lnk-t"
-        style={{ "--pen": underline(seed) } as React.CSSProperties}
-      >
-        <span className="tx">{post.title}</span>
-      </span>
+      {words}
     </a>
   ) : (
     <span className="tx">{post.title}</span>
   );
+  const preview = postPreview(post);
   return (
     <li className="post fade" data-sample={post.sample ? "" : undefined}>
       <p className="when">
         <time dateTime={post.date}>{showDate(post.date)}</time>
       </p>
       <h2 className="post-title">{title}</h2>
-      <p className="tx post-about">{post.summary}</p>
+      {preview ? <p className="tx post-about">{preview}</p> : null}
     </li>
+  );
+}
+
+/**
+ * a post's own page (pages/work/blog/[slug].tsx): when, the title, the
+ * whole post, and the way back to the list
+ */
+export function PostArticle({ post }: { post: Post }) {
+  return (
+    <article className="post post-page part fade">
+      <p className="when">
+        <time dateTime={post.date}>{showDate(post.date)}</time>
+      </p>
+      <h2 className="tx post-page-title">{post.title}</h2>
+      {post.body?.map((para, k) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+        <p key={k} className="tx post-body">
+          <Linked text={para} seed={131 + k * 7} />
+        </p>
+      ))}
+      <p className="post-back">
+        <NextLink className="lnk" href={WORK_PART_PATH.blog}>
+          <span className="lnk-t" style={pen(149)}>
+            <span className="tx">← blog</span>
+          </span>
+        </NextLink>
+      </p>
+    </article>
   );
 }
 

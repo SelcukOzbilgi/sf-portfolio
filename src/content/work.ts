@@ -10,8 +10,9 @@ import { type Project, SAID_WHO, SHUFLOW, WORK_PART_PATH } from "@/utils/site";
  *   blog          /work/blog          writing about work and tech
  * edit this file, not the pages.
  *
- * TODO(efe): the hackathon story and the blog posts are sample entries.
- * fill them in or delete them; each one is marked.
+ * each story and post is one entry below; each string in its `body` is one
+ * paragraph of plain text. a bare "saidwho.online" in a paragraph is turned
+ * into a link to the site (components/linked.tsx).
  */
 
 export type PartKey = keyof typeof WORK_PART_PATH;
@@ -191,27 +192,70 @@ export type Post = {
   /** yyyy-mm-dd */
   date: string;
   title: string;
-  /** a line on what it's about */
-  summary: string;
+  /** a line on what it's about, the post's preview in the list */
+  summary?: string;
   /** where it's published, if it lives elsewhere */
   url?: string;
+  /**
+   * the post itself, a paragraph a string. a post with a body gets its own
+   * page at /work/blog/<slug>, the slug made from the title (postSlug)
+   */
+  body?: readonly string[];
   sample?: boolean;
 };
 
+/** "Let plain code have the last word" -> "let-plain-code-have-the-last-word" */
+export const postSlug = (post: Post) =>
+  post.title
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/** where a post with a body lives on the site */
+export const postPath = (post: Post) =>
+  `${WORK_PART_PATH.blog}/${postSlug(post)}`;
+
+/** the preview in the list: the summary, or the start of the first paragraph */
+export const postPreview = (post: Post) => {
+  if (post.summary) return post.summary;
+  const first = post.body?.[0] ?? "";
+  if (first.length <= 160) return first;
+  return `${first.slice(0, first.lastIndexOf(" ", 157))}…`;
+};
+
+/** the posts that have a page of their own */
+export const postsWithPages = () => POSTS.filter((post) => post.body?.length);
+
 // blog: writing about work and tech, newest first
 export const POSTS: readonly Post[] = [
-  // TODO(efe): sample post, replace with a real one
   {
-    date: "2026-11-20",
-    title: "A sample post title",
-    summary: "One line on what the post is about.",
-    sample: true,
+    date: "2026-12-11",
+    title: "Let plain code have the last word",
+    summary:
+      "Why the step that keeps my AI quote checker honest isn't AI at all.",
+    body: [
+      'When you ask a model to copy a sentence off a page, it sometimes copies the sentence it expected instead. In Said Who?, a fast model reads each page and copies the line that carries the quote. Once it "tidied" a copied sentence into the quote\'s famous wording. For a tool whose whole job is "is this really on the page?", that\'s the worst possible mistake.',
+      "So the step after the readers isn't AI. It's plain TypeScript. It looks for the copied sentence, or a very close match, in the page's own text, ignoring case, accents, punctuation and stray footnote numbers. It also checks that the sentence is the saying and not some other line from the page. It can't be talked into a sentence the page doesn't have.",
+      "The judge then sees only pages that passed. Code checks every page the verdict cites. If one wasn't confirmed, the verdict is set aside and written again, so a verdict that leans on an unconfirmed page is never shown.",
+      "Dates were the other trap. Pages are full of years: lifespans, the year someone supposedly said it, the year a book was written rather than printed. The checker keeps a date only where its position on the page means something, like in the title, near the top, or next to the sentence.",
+      'What I took away: checking beats trusting. The most useful part of the system is the boring code that refuses evidence it can\'t find. And the honest answer is often "contested" or "no known source", so a good tool has to be able to say that too.',
+    ],
   },
-  // TODO(efe): sample post, replace with a real one
   {
-    date: "2026-10-02",
-    title: "Another sample post",
-    summary: "One line on what this one is about.",
-    sample: true,
+    date: "2026-12-11",
+    title: "Small models read, bigger ones judge",
+    summary:
+      "Putting each model on the step it suits got as many right verdicts as the biggest model for a tenth of the price.",
+    body: [
+      "Said Who? makes about 18 model calls per quote. Running all of them on the largest model would be the easy choice, and an expensive one.",
+      "So I split the work: a small, fast model (Nemotron 3.5 Lightning) reads up to 20 pages a run, because it has to be cheap; a mid-size model judges; the largest one plans the searches, and steps in only when a verdict fails a check.",
+      "On the 20-quote test set on 12 October, that mix got 14 of 20 verdicts right, the same as putting the largest model on every step, at about a tenth of the cost. The largest model still found the earliest date more often: 12 of 19 against 9 of 19.",
+      "One swap cost more but fixed a failure: the mid-size model returned a broken plan 7 times in 34, with stray markup in its searches or nothing usable to search. The largest model's 34 plans had none, so planning moved up. That is mostly why a quote cost about 70% more ($0.0076 against $0.0045), and it was still under a cent in tokens.",
+      "Two things I'd tell anyone starting out with these models: \"thinking\" is on by default and can eat the whole token budget, so a short structured answer can come back empty; with thinking on, two runs of the same quote aren't the same run, so you have to measure several times before you trust a fix.",
+      "Because Token Factory speaks the OpenAI API, moving a step to another model meant changing one model ID. That's what made it cheap to find out which model belongs where instead of guessing.",
+    ],
   },
 ];

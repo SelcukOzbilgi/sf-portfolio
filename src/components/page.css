@@ -329,6 +329,42 @@
   margin-top: 0.7em;
 }
 
+/* a post's title in the list is a link to its page (or out): unlike other
+   links it wraps, as a long title must on a narrow phone, and it gets a
+   cobalt ring round it when it's reached by keyboard */
+.v2 .post-title .lnk {
+  white-space: normal;
+}
+
+.v2 .post-title .lnk:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* a post on its own page (pages/work/blog/[slug].tsx): the title a part's
+   heading, the paragraphs set as a story's, the way back under them */
+.v2.page .post-page-title {
+  margin-bottom: 0.6em;
+}
+
+.v2 .post-body {
+  font-size: 0.9em;
+}
+
+.v2 .post-body + .post-body {
+  margin-top: 0.7em;
+}
+
+.v2 .post-back {
+  margin-top: 2em;
+  font-size: 0.9em;
+}
+
+.v2 .post-back .lnk:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 3px;
+}
+
 .v2 :is(.story, .post)[data-sample] :is(p.tx, .story-title, .post-title) {
   color: var(--sample);
 }
