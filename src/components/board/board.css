@@ -583,14 +583,18 @@
   /* (round 8r: no taller than it was before the badge, so the photos
      round the record keep their places) */
   padding: 4px 4px 0 10px;
-  /* (the paper is drawn under it) */
+  /* (the paper is drawn under it: the ticket, and its stub at the end) */
   border: 1px solid #0000;
   text-align: left;
   isolation: isolate;
   animation: board-now-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  --stubw: 24px;
 }
 
-/* round 8v: a ticket, on the photos' own paper */
+/* round 8v: a ticket, on the photos' own paper. round 8x: with a song it
+   has a stub at its end, past a dotted line with a hole punched at each
+   end of it (the board shows through); the stub tears off (tear.ts), and
+   the ticket keeps its torn edge */
 .v2 .board-now::before {
   position: absolute;
   inset: -1px;
@@ -599,6 +603,174 @@
   border-radius: 14px;
   background: #fffdf9;
   content: "";
+}
+
+.v2 .board-now[data-song] {
+  padding-right: calc(var(--stubw) + 2px);
+}
+
+.v2 .board-now[data-song]::before {
+  right: calc(var(--stubw) - 1px);
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+  mask:
+    radial-gradient(circle 4px at 100% 0, #0000 96%, #000) top / 100% 51%
+    no-repeat,
+    radial-gradient(circle 4px at 100% 100%, #0000 96%, #000) bottom / 100% 51%
+    no-repeat;
+}
+
+/* the stub: held to tear it off (no scrolling, no card picked up) */
+.v2 .board-tab {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  bottom: -1px;
+  width: var(--stubw);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.v2 .board-tab[data-held] {
+  cursor: grabbing;
+}
+
+/* (more to take hold of than there is to see: above, below and past it) */
+.v2 .board-tab::before {
+  position: absolute;
+  inset: -8px -14px -8px 0;
+  content: "";
+}
+
+/* its paper (twice: the part still on, and the part coming away), with
+   the ticket's marks on it, set along it */
+.v2 .board-stub {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid rgb(20 20 20 / 0.11);
+  border-left: 0;
+  border-radius: 0 14px 14px 0;
+  background: #fffdf9;
+  mask:
+    radial-gradient(circle 4px at 0 0, #0000 96%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 4px at 0 100%, #0000 96%, #000) bottom / 100% 51%
+    no-repeat;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 6.5px;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  color: #9a917f;
+  white-space: nowrap;
+}
+
+/* (set along it, read from the bottom up) */
+.v2 .board-marks {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.v2 .board-stub b {
+  font-weight: 500;
+  color: #82796b;
+}
+
+/* the part coming away: only there while it is */
+.v2 .board-flap {
+  visibility: hidden;
+}
+
+.v2 .board-tab[data-tearing] .board-flap,
+.v2 .board-flap.board-piece {
+  visibility: visible;
+  /* (the light catching it as it curls away) */
+  background-image: linear-gradient(
+    90deg,
+    rgb(40 30 20 / calc(var(--curl, 0) * 0.14)),
+    #0000 70%
+  );
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / calc(var(--curl, 0) * 0.3)));
+}
+
+/* the dotted line it tears along, on the ticket's side; the holes the
+   tear has gone through are gone */
+.v2 .board-perf {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: -1px;
+  width: 1.5px;
+  background: repeating-linear-gradient(
+    rgb(20 20 20 / 0.24) 0 2.5px,
+    #0000 2.5px 5px
+  );
+  pointer-events: none;
+}
+
+/* the ticket's torn edge: paper fibres along where the stub was (tear.ts
+   draws them as far as the tear has gone) */
+.v2 .board-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 6px;
+  filter: drop-shadow(0.6px 0 0 rgb(20 20 20 / 0.18));
+  pointer-events: none;
+}
+
+.v2 .board-edge i {
+  position: absolute;
+  inset: 0;
+  background: #fffdf9;
+  clip-path: inset(0 100% 0 0);
+}
+
+/* a corner of the stub, lifted a little to say it comes off; more under a
+   hand */
+.v2 .board-tab::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 0 13px 0 0;
+  background: linear-gradient(225deg, #0000 50%, #efe9dc 50%, #fffdf9 78%);
+  box-shadow: -1px 1px 2px -1px rgb(40 30 20 / 0.35);
+  transform-origin: 0 100%;
+  transition: scale 0.18s ease-out;
+  content: "";
+}
+
+.v2 .board-tab:is(:hover, [data-held])::after {
+  scale: 1.45;
+}
+
+.v2 .board-tab[data-tearing]::after,
+.v2 .board-now[data-torn] .board-tab::after {
+  display: none;
+}
+
+/* torn off: the ticket's torn edge is all that's left of it */
+.v2 .board-now[data-torn] .board-tab {
+  pointer-events: none;
+}
+
+.v2 .board-now[data-torn] .board-stub:not(.board-flap),
+.v2 .board-now[data-torn] .board-perf {
+  display: none;
+}
+
+/* a stub coming away: over the photos */
+.v2 .board-under[data-tearing] {
+  z-index: 800;
 }
 
 /* what's playing is wider than the words under the record: as wide as
@@ -661,6 +833,8 @@
   gap: 10px;
   height: 24px;
   margin: 0 -4px 0 -10px;
+  /* (well clear of the stub: the credit is the ticket's, and stays when
+     the stub is torn off) */
   padding: 0 18px 0 11px;
   background:
     linear-gradient(rgb(20 20 20 / 0.09), rgb(20 20 20 / 0.09)) 0 0 / 100% 1px
@@ -946,6 +1120,10 @@
   clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
   /* (on the credit row's edge: never in the way of Apple's link) */
   pointer-events: none;
+}
+
+.v2 .board-now[data-song] .board-progress {
+  right: calc(var(--stubw) + 16px);
 }
 
 .v2 .board-now:not([data-song]) .board-progress {

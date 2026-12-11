@@ -16,6 +16,8 @@ import {
 } from "@/components/board/player";
 import { PhotoFill } from "@/components/board/scenes";
 import { scratch } from "@/components/board/scratch";
+import { createTear, type Tear } from "@/components/board/tear";
+import { tearSound } from "@/components/board/tearsound";
 import { BOARD, type Pinned, songSources } from "@/content/board";
 
 export type { Layout, Places, Spot } from "@/components/board/arrange";
@@ -92,6 +94,9 @@ export function Board({
   const now = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const songLine = useRef<HTMLSpanElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  const tab = useRef<HTMLSpanElement>(null);
+  const tear = useRef<Tear | null>(null);
   // where the board itself puts the photos (what's playing is sized to them)
   const spots = useRef<Layout | null>(layout);
   const strings = useRef<SVGSVGElement>(null);
@@ -373,12 +378,56 @@ export function Board({
   const again =
     sound === "ended" ? "Play again:" : sound === "paused" ? "Play" : null;
 
+  // the stub tears off (round 8x): set up with each song's ticket; torn
+  // off, a stopped song starts again (it's the press, so it may)
+  const stopped = useRef(false);
+  useEffect(() => {
+    stopped.current = sound === "paused" || sound === "ended";
+  }, [sound]);
+  const ticket = song ? placed : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new ticket for each song (placed); the rest is read through refs
+  useEffect(() => {
+    const t = tab.current;
+    const host = under.current;
+    const el = now.current;
+    const part = (s: string) => t?.querySelector<HTMLElement>(s) ?? null;
+    const fixed = part(".board-stub:not(.board-flap)");
+    const flap = part(".board-flap");
+    const perf = part(".board-perf");
+    const edge = part(".board-edge i");
+    if (!t || !host || !el || !fixed || !flap || !perf || !edge) return;
+    const made = createTear({
+      tab: t,
+      fixed,
+      flap,
+      perf,
+      edge,
+      ticket: el,
+      host,
+      reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      sound: tearSound,
+      onTear: () => {
+        if (stopped.current) player.current?.resume();
+      },
+    });
+    tear.current = made;
+    return () => {
+      made.destroy();
+      delete el.dataset.torn;
+      tear.current = null;
+    };
+  }, [ticket]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again whenever the words change (status)
   useLayoutEffect(fitLine, [status]);
 
   // the song's line, whole (an ellipsis may cut it on the ticket)
   const line = song ? `${song.title} · ${song.artist}` : status;
   const split = !!song && status === line;
+  // a ticket number, the same each time for each photo
+  const no = String(
+    (((BOARD.findIndex((q) => q.id === placed) + 3) * 137) % 900) + 100,
+  );
 
   return (
     <div className="board-area" ref={area}>
@@ -429,7 +478,7 @@ export function Board({
           draggable={false}
         />
       </div>
-      <div className="board-under">
+      <div className="board-under" ref={under}>
         <p className="board-hint" hidden={!!shown}>
           <span className="board-hint-idle">
             drop a photo on the record
@@ -490,7 +539,11 @@ export function Board({
               className="board-again"
               aria-label={`${again} ${song.title}`}
               title={sound === "ended" ? "play again" : "play"}
-              onClick={() => player.current?.resume()}
+              onClick={() => {
+                // (a new ticket for it, if its stub was torn off)
+                tear.current?.reset();
+                player.current?.resume();
+              }}
             >
               <svg viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M4 2.6v6.8L9.6 6z" />
@@ -540,6 +593,29 @@ export function Board({
                   <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : null}
+            </span>
+          ) : null}
+          {/* the stub at the ticket's end, past a dotted line: only the
+              ticket's marks on it, and it tears off (tear.ts); the credit
+              and Apple's badge are on the ticket and stay */}
+          {song ? (
+            <span className="board-tab" ref={tab} aria-hidden="true">
+              <span className="board-edge">
+                <i />
+              </span>
+              <span className="board-stub">
+                <span className="board-marks">
+                  <b>admit one</b>
+                  <span>side a · {no}</span>
+                </span>
+              </span>
+              <span className="board-stub board-flap">
+                <span className="board-marks">
+                  <b>admit one</b>
+                  <span>side a · {no}</span>
+                </span>
+              </span>
+              <span className="board-perf" />
             </span>
           ) : null}
           <span className="board-progress" aria-hidden="true" />
