@@ -61,6 +61,8 @@ export type FolderFile = {
   art?: ArtPreset | ArtRecipe;
   /** …or an image of your own. Without either, the file is a sheet of paper. */
   image?: string;
+  /** How eagerly the browser fetches `image` (its `fetchpriority`). */
+  imagePriority?: "high" | "low" | "auto";
   /** Rendered as a link when the folder is open. */
   href?: string;
 };
@@ -896,6 +898,8 @@ export default function GlassFolder({
                         alt=""
                         width={SHEET_W}
                         height={SHEET_H}
+                        decoding="async"
+                        fetchPriority={file.imagePriority ?? "auto"}
                         draggable={false}
                       />
                     ) : (

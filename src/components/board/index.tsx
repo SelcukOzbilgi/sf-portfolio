@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Board, type Layout, type Places } from "@/components/board/board";
+import { preloadPhotos } from "@/components/board/scenes";
 import GlassFolder, {
   type FolderFile,
 } from "@/components/ui/glass-folder-cards";
@@ -15,12 +16,14 @@ import { setPageCovered } from "@/utils/covered";
  * folder afterwards.
  *
  * the board itself is only put together once it's opened, so the page loads
- * nothing for it but the folder. where each photo was put by hand is kept
- * (as a share of the sheet, so a resize keeps it) for the rest of the tab's
- * session, closed and opened again or reloaded; until one is moved, they're
- * laid out afresh for the window each time. the header's "reset" forgets
- * them. closing it (the cross, escape, or outside) fades it away first,
- * unless motion is reduced.
+ * nothing for it but the folder and the three small photos peeking out of
+ * it (the board's own photos are fetched once someone reaches for the
+ * folder: see reachFor). where each photo was put by hand
+ * is kept (as a share of the sheet, so a resize keeps it) for the rest of
+ * the tab's session, closed and opened again or reloaded; until one is
+ * moved, they're laid out afresh for the window each time. the header's
+ * "reset" forgets them. closing it (the cross, escape, or outside) fades it
+ * away first, unless motion is reduced.
  */
 
 const CLOSE_MS = 260;
@@ -58,23 +61,19 @@ function savePlaces(places: Places) {
   }
 }
 
-// the three photos tucked in it: pale washes in the first board photos'
-// colours, until the board has real photos (TODO(efe): or pass `image`)
+// the three photos tucked in it: the first board photos, as small square-ish
+// crops made for the peek (public/board/photos/<id>-peek.webp, 276x284, so
+// twice the size they're shown at; a few KB each). they're fetched at low
+// priority, so they don't hold up the rest of the page
 const TUCKED: FolderFile[] = BOARD.slice(0, 3).map((pin) => ({
   name: pin.caption,
-  image: pin.image,
-  art: pin.image
-    ? undefined
-    : {
-        style: "marble",
-        colors: [pin.tint[0], "#ffffff", pin.tint[1], pin.tint[0]],
-        scale: 0.8,
-        warp: 2.4,
-        angle: 0.6,
-        gloss: 0.3,
-        veins: 0,
-      },
+  image: `/board/photos/${pin.id}-peek.webp`,
+  imagePriority: "low",
 }));
+
+// the board's photos are fetched once someone reaches for the folder
+// (a pointer over it, or focus on it), and on opening at the latest
+const reachFor = () => preloadPhotos(BOARD);
 
 export function BoardFolder() {
   const [open, setOpen] = useState(false);
@@ -89,6 +88,7 @@ export function BoardFolder() {
   const shut = useRef<HTMLButtonElement>(null);
 
   const show = () => {
+    reachFor();
     // the photos come out of the folder
     const r = wrap.current?.querySelector(".gf-root")?.getBoundingClientRect();
     setFrom(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
@@ -143,6 +143,18 @@ export function BoardFolder() {
     },
     [],
   );
+
+  // a pointer over the folder, or focus on it: the photos start coming
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    el.addEventListener("pointerenter", reachFor, { once: true });
+    el.addEventListener("focusin", reachFor, { once: true });
+    return () => {
+      el.removeEventListener("pointerenter", reachFor);
+      el.removeEventListener("focusin", reachFor);
+    };
+  }, []);
 
   // the folder's own button: it opens a dialog here, and focus comes back.
   // the folder itself stays shut, so its own aria-expanded (always false)

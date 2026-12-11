@@ -960,7 +960,7 @@
   opacity: 1;
 }
 
-.v2 :is(.pin-photo) :is(svg, img) {
+.v2 .pin-photo img {
   display: block;
   width: 100%;
   height: 100%;

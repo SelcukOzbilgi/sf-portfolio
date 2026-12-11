@@ -3,9 +3,13 @@
  * together with string. each one can carry a song, which plays when the
  * photo is dropped in the middle of the board (or pressed).
  *
- * to add a photo, put the file in public/board/ and set `image` to its path
- * ("/board/ferry.jpg"); until then the card shows a soft made-up `scene`
- * instead. `shape` is how the photo is cut: portrait, landscape or square.
+ * each photo is a webp in public/board/photos/, named after its id
+ * ("/board/photos/ferry.webp"), about twice the size it's shown at (480px
+ * on the long side; 420px for a square). `shape` is how it's cut: portrait
+ * (3:4), landscape (4:3) or square, and the file has that shape exactly.
+ * `alt` says what's in it, for anyone who can't see it. the first three
+ * also peek out of the folder on the life page, from smaller crops beside
+ * them ("/board/photos/<id>-peek.webp", see board/index.tsx).
  * songs: each one is Apple's own 30-second preview, played straight from
  * Apple (`previewUrl`), with a "Listen on Apple Music" link (`appleUrl`)
  * and the cover (`artwork`). Apple can move a preview, so those three are
@@ -17,22 +21,8 @@
  * photo with no `song` says "song coming soon". nothing is fetched until
  * someone plays the photo.
  *
- * TODO(efe): every entry below is a sample: the captions are made up and
- * there are no photos or songs yet. replace them with your own.
+ * TODO(efe): the captions are still samples. replace them with your own.
  */
-
-/** the stand-in pictures (see components/board/scenes) */
-export type Scene =
-  | "sea"
-  | "cat"
-  | "tea"
-  | "ferry"
-  | "hills"
-  | "laptop"
-  | "moon"
-  | "tree"
-  | "bike"
-  | "book";
 
 export type Song = {
   title: string;
@@ -60,13 +50,13 @@ export const songSources = (song: Song) =>
 
 export type Pinned = {
   id: string;
-  /** a photo under public/, e.g. "/board/ferry.jpg"; the scene until then */
-  image?: string;
+  /** the photo, under public/, e.g. "/board/photos/ferry.webp" */
+  image: string;
+  /** what's in the photo, in a few words (not the caption again) */
+  alt: string;
   /** how the photo is cut */
   shape: "portrait" | "landscape" | "square";
-  /** what the stand-in shows while there's no photo */
-  scene: Scene;
-  /** the stand-in's sky, top to bottom */
+  /** two of its colours, top to bottom: behind it while it loads */
   tint: [string, string];
   /** a word or two under the photo */
   caption: string;
@@ -77,12 +67,21 @@ export type Pinned = {
 
 const S = (
   id: string,
-  scene: Scene,
   shape: Pinned["shape"],
   tint: [string, string],
   caption: string,
+  alt: string,
   song: Song,
-): Pinned => ({ id, scene, shape, tint, caption, song, sample: true });
+): Pinned => ({
+  id,
+  image: `/board/photos/${id}.webp`,
+  alt,
+  shape,
+  tint,
+  caption,
+  song,
+  sample: true,
+});
 
 /** a song by its Apple track; the addresses are filled in by the script */
 const apple = (
@@ -94,14 +93,14 @@ const apple = (
 ): Song => ({ title, artist, appleTrackId, ...urls, file: `${id}.mp3` });
 
 export const BOARD: readonly Pinned[] = [
-  // TODO(efe): samples. each wants a photo (`image`) and its caption; the
-  // songs are picked (Apple previews), change any you like
+  // TODO(efe): the captions are samples; the songs are picked (Apple
+  // previews), change any you like
   S(
-    "sea",
     "sea",
     "landscape",
     ["#9cc2f0", "#f3d9c6"],
     "bosphorus, early",
+    "Sunrise over calm water, gulls above, a far shore in haze",
     apple("sea", "Beyond the Sea", "Bobby Darin", 30393096, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7c/7c/e6/7c7ce6a4-c5b1-4477-2d8f-a33d8215a8f3/mzaf_11664177119952105458.plus.aac.p.m4a",
@@ -113,10 +112,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "cat",
-    "cat",
     "portrait",
     ["#e9d6c4", "#b99a83"],
     "she chose me",
+    "A ginger and white cat sitting on a stone doorstep",
     apple("cat", "Stray Cat Strut", "Stray Cats", 1443118263, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d9/0f/05/d90f0576-78bf-fb1c-1e8d-ae96bd350c36/mzaf_5043621830812086035.plus.aac.p.m4a",
@@ -128,10 +127,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "tea",
-    "tea",
     "square",
     ["#f1c7a8", "#b86a45"],
     "çay, always",
+    "A tulip glass of tea on a saucer, a mosque across the water",
     apple("tea", "Tea for the Tillerman", "Cat Stevens", 1535561414, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/22/39/77/223977fb-0d0d-2706-d374-7f74fefc9dd7/mzaf_913837432932506787.plus.aac.p.m4a",
@@ -143,10 +142,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "ferry",
-    "ferry",
     "landscape",
     ["#b7cde0", "#5f7f99"],
     "the ferry over",
+    "A white ferry seen from a boat's stern, gulls and a mosque behind",
     apple("ferry", "İstanbul İstanbul Olalı", "Sezen Aksu", 1834670102, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fb/b3/17/fbb317c3-7c5c-9209-5733-a3d734fbaeef/mzaf_5147104864757054777.plus.aac.p.m4a",
@@ -158,10 +157,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "hills",
-    "hills",
     "portrait",
     ["#bcd6ef", "#6f9a6a"],
     "up north",
+    "Misty green hills with tea terraces and a few red roofs",
     apple(
       "hills",
       "Running Up That Hill (A Deal with God)",
@@ -179,10 +178,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "laptop",
-    "laptop",
     "square",
     ["#2d3140", "#55607a"],
     "3 am, building",
+    "A laptop glowing on a dark desk, tea and a lamp, city lights outside",
     apple(
       "laptop",
       "Harder, Better, Faster, Stronger",
@@ -200,10 +199,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "moon",
-    "moon",
     "landscape",
     ["#1f2740", "#5a5e83"],
     "the city at night",
+    "A full moon over a lit mosque on the hill, lights on the water",
     apple("moon", "Fly Me to the Moon", "Frank Sinatra", 1440858129, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/88/30/08/8830086e-a020-d902-6c9f-90dfeec6e1d4/mzaf_14335189078733210073.plus.aac.p.m4a",
@@ -215,10 +214,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "tree",
-    "tree",
     "portrait",
     ["#d7ecc8", "#7aa56b"],
     "the tree outside",
+    "A big plane tree in late sun on a cobbled street",
     apple("tree", "Dönence", "Barış Manço", 1768312601, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d6/9d/34/d69d34fa-9459-c24c-0501-a2c416d0d3ec/mzaf_7395857102706606708.plus.aac.p.m4a",
@@ -230,10 +229,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "bike",
-    "bike",
     "square",
     ["#f4e3b5", "#d49b57"],
     "the long way round",
+    "An old bicycle with a basket against the sea wall of a promenade",
     apple("bike", "Bicycle Race", "Queen", 6781076107, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/03/b6/67/03b667aa-241d-955b-d598-24fd77bd5496/mzaf_14899006985107757586.plus.aac.p.m4a",
@@ -245,10 +244,10 @@ export const BOARD: readonly Pinned[] = [
   ),
   S(
     "book",
-    "book",
     "portrait",
     ["#efd9d6", "#a9736e"],
     "one I keep rereading",
+    "An open book and a glass of tea on a windowsill, rooftops in the rain",
     apple("book", "Paperback Writer", "The Beatles", 1441134100, {
       previewUrl:
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/63/4e/d5/634ed513-d8ea-9eab-a3db-e9ecb9bae625/mzaf_656866617124012419.plus.aac.p.m4a",
