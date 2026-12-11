@@ -1197,3 +1197,31 @@
 .v2 .board-sheet {
   overflow: clip;
 }
+
+/* round 8q: when a preview runs out the record slows to a stop (its speed
+   is set from the song's time in board.tsx), then the tonearm lifts a
+   little off it: hinged where it meets the arm drawn on the deck, a touch
+   larger (nearer) and turned a few degrees out from the groove. playing
+   again sets it back down. (only the cut-out lower arm moves: a full swing
+   to the rest would need the deck re-cut without its arm) */
+.v2 .board-arm {
+  transform-origin: 77.26% 35.77%;
+  transition:
+    rotate 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    scale 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.v2 .board-zone[data-lifted] .board-arm {
+  rotate: -3deg;
+  scale: 1.035;
+  transition-duration: 0.7s;
+  transition-delay: 0.15s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 .board-arm,
+  .v2 .board-zone[data-lifted] .board-arm {
+    transition: none;
+  }
+}

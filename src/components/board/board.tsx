@@ -3,6 +3,7 @@ import { type Layout, type Places, sizeOf } from "@/components/board/arrange";
 import { createMotion, type Motion } from "@/components/board/motion";
 import {
   createPlayer,
+  END_S,
   type Player,
   type SongState,
 } from "@/components/board/player";
@@ -27,6 +28,9 @@ export type { Layout, Places, Spot } from "@/components/board/arrange";
  */
 
 const NUDGE_PX = 12; // an arrow key; with shift, four times as far
+// the record comes up to speed over a song's first moments, and runs down
+// to a stop over its last END_S seconds (as its sound fades)
+const SPIN_UP_S = 0.8;
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
@@ -65,6 +69,7 @@ export function Board({
   const [sound, setSound] = useState<SongState>("idle");
   const area = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  const disc = useRef<HTMLImageElement>(null);
   const now = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const strings = useRef<SVGSVGElement>(null);
@@ -80,10 +85,29 @@ export function Board({
   const cardEl = (id: string) =>
     area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null;
 
+  /** how fast the record turns, from where the song is: up to speed over
+   * its first moments, down to a stop with its last seconds (an ease-out,
+   * so it ends exactly as the sound does). it's the css turn's own speed,
+   * so it carries on from wherever the record is; the turn still runs and
+   * stops with data-playing. (reduced motion: no turn to slow) */
+  const spin = (at: number, of: number) => {
+    const turn = disc.current
+      ?.getAnimations()
+      .find((a) => "animationName" in a && a.animationName === "board-spin");
+    if (!turn) return;
+    // (never quite 0: a css turn paused at speed 0 loses its place in
+    // chrome, and the record would jump back to where it started)
+    const rate = of
+      ? Math.max(0.02, Math.min(1, at / SPIN_UP_S, (of - at) / END_S))
+      : 1;
+    if (Math.abs(turn.playbackRate - rate) > 0.001) turn.playbackRate = rate;
+  };
+
   /** the bar and the clock, straight from the audio (no re-render) */
   const showTime = (at: number, of: number) => {
     now.current?.style.setProperty("--p", of ? (at / of).toFixed(4) : "0");
     if (time.current) time.current.textContent = of ? clock(at) : "";
+    spin(at, of);
   };
 
   const songs = () => {
@@ -223,7 +247,7 @@ export function Board({
         : sound === "paused"
           ? "paused"
           : sound === "ended"
-            ? "ended"
+            ? "preview ended"
             : `${song.title} · ${song.artist}`;
   // what a screen reader hears when it changes
   const said = !shown
@@ -235,7 +259,7 @@ export function Board({
         : sound === "error"
           ? `${shown.caption}: song not found`
           : sound === "ended"
-            ? `${song.title} ended`
+            ? `${song.title}: preview ended`
             : sound === "paused"
               ? `${song.title} paused`
               : "";
@@ -251,6 +275,8 @@ export function Board({
         data-full={shown ? "" : undefined}
         data-playing={sound === "playing" ? "" : undefined}
         data-sound={song ? sound : undefined}
+        // the preview has run out: once the record stops, the tonearm lifts
+        data-lifted={song && sound === "ended" ? "" : undefined}
         aria-hidden="true"
       >
         {/* the turntable; the record on its platter turns while a song
@@ -270,6 +296,7 @@ export function Board({
           {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
           <img
             className="board-disc"
+            ref={disc}
             src="/board/record.webp"
             alt=""
             width={464}

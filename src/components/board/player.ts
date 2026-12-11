@@ -11,6 +11,12 @@
  * old song stops the moment the new one is asked for. a hidden tab pauses
  * it (and lets go of anything still fading out), and showing the tab again
  * picks it back up.
+ *
+ * the end of a song (these are 30 s previews) is on purpose: over its last
+ * END_S seconds it fades to silence (where the volume can be set; an iPhone
+ * plays it out and stops), and then it's simply "ended". it never loops and
+ * nothing plays after it on its own (Apple's preview terms): another go is
+ * a tap on "play again".
  */
 
 export type SongState =
@@ -24,6 +30,17 @@ export type SongState =
 export type Meta = { title: string; artist: string; artwork?: string };
 
 const FADE_MS = 250;
+/** the last seconds of a song, faded to silence (and the record slows) */
+export const END_S = 2.5;
+
+/** how much of the wanted song's level is left this close to its end:
+ * 1 until its last END_S seconds, then down to 0 on a curve that sounds
+ * even (an unknown length is never near its end) */
+export const endLevel = (at: number, of: number) => {
+  if (!(of > 0)) return 1;
+  const r = Math.min(1, Math.max(0, (of - at) / END_S));
+  return r * r;
+};
 
 export type Player = ReturnType<typeof createPlayer>;
 
@@ -46,6 +63,8 @@ export function createPlayer(on: {
   // events, its play() and its fallbacks only count while that's `token`
   let loaded = -1;
   let state: SongState = "idle";
+  // the wanted song's fade-in, 0–1 (its end fades on top of this)
+  let level = 1;
   let fading = 0;
   let ticking = 0;
   let hiddenPause = false;
@@ -59,13 +78,26 @@ export function createPlayer(on: {
     if (s === "playing") tick();
   };
 
-  // the bar moves every frame while it plays
+  const length = (a: HTMLAudioElement) =>
+    Number.isFinite(a.duration) ? a.duration : 0;
+
+  /** the one place the wanted song's volume is set: its fade-in times how
+   * much is left before its end. (never a song fading out, which has its
+   * own fade; never where the volume is fixed) */
+  const loud = () => {
+    const a = el;
+    if (!a || fixed || leaving.has(a)) return;
+    a.volume = level * endLevel(a.currentTime, length(a));
+  };
+
+  // the bar moves (and the end fades) every frame while it plays
   const tick = () => {
     if (ticking) return;
     const step = () => {
       ticking = 0;
       if (!el || state !== "playing") return;
-      on.time(el.currentTime, Number.isFinite(el.duration) ? el.duration : 0);
+      loud();
+      on.time(el.currentTime, length(el));
       ticking = requestAnimationFrame(step);
     };
     ticking = requestAnimationFrame(step);
@@ -81,11 +113,17 @@ export function createPlayer(on: {
     fading = 0;
     const a = el;
     if (!a || fixed) return;
-    const from = a.volume;
+    const from = level;
     const t0 = performance.now();
     const step = (t: number) => {
+      // (only while it's still the wanted song's element)
+      if (a !== el) {
+        fading = 0;
+        return;
+      }
       const k = progress(t, t0);
-      a.volume = from + (1 - from) * k;
+      level = from + (1 - from) * k;
+      loud();
       fading = k < 1 ? requestAnimationFrame(step) : 0;
     };
     fading = requestAnimationFrame(step);
@@ -267,16 +305,21 @@ export function createPlayer(on: {
       // the old song's fallbacks are no longer wanted
       rest = sources.slice(1);
       loaded = t;
+      // (never looping: one play-through, then "ended")
+      a.loop = false;
       a.src = sources[0] ?? "";
+      level = 0;
       if (!fixed) a.volume = 0;
       start(t);
     },
 
-    /** after a refusal, a pause or the end: again, from a tap */
+    /** after a refusal, a pause or the end: again, from a tap (after the
+     * end, the same preview from its start) */
     resume() {
       const a = el;
       if (!a?.hasAttribute("src") || loaded !== token) return;
-      if (a.ended) a.currentTime = 0;
+      if (a.ended || state === "ended") a.currentTime = 0;
+      level = 0;
       if (!fixed) a.volume = 0;
       set("loading");
       start(token);
