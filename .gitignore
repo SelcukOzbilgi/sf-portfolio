@@ -6,3 +6,15 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# local notes and tooling
+.notes/
+.claude/
+sf-portfolio-inceleme.md
+.playwright-mcp/
+# projects kept off the site until they are announced
+unannounced/
+
+# the board's songs: copyrighted clips stay local / on the music host
+public/music/*
+!public/music/.gitkeep

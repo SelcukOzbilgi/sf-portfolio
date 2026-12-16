@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nithinaruswamy.com/sitemap.xml
+# TODO(efe): domain. temporary address; keep in step with SITE_URL in src/utils/site.ts
+Sitemap: https://selcukefeozbilgi.vercel.app/sitemap.xml

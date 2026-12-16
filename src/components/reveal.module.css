@@ -1,0 +1,122 @@
+/*
+ * text arriving the way it's written (see reveal.tsx): each word comes out
+ * of a soft blur in turn, a link or a drawing arrives whole in its slot,
+ * and a long body comes in a paragraph at a time as it's scrolled to.
+ *
+ * the hidden state is only ever the first frame of an animation that fills
+ * backwards, so nothing here can leave text invisible: with scripts broken
+ * the animations still run out, without scripts the <noscript> rule in
+ * _document.tsx turns them off, and with motion turned down there are none.
+ * the properties are opacity and blur only: neither moves a thing in the
+ * layout or changes its size, so the numbers on the cobalt guides, the
+ * hover screenshots and anything else measured read the same mid-way as
+ * after.
+ */
+
+/*
+ * the pace, all of it here. a word takes --rv-word to come out of the
+ * blur, the next one starts --rv-stagger later (about 16 words a second),
+ * and a block that would take longer than --rv-cap goes a little faster
+ * instead. the next block starts once this one is --rv-chain written. a
+ * whole paragraph or list item takes --rv-item, the next --rv-item-gap
+ * after it. (the elements that work out a start carry these too, as
+ * custom properties are worked out where they're set.)
+ */
+.chain,
+.block,
+.p {
+  --rv-word: 500ms;
+  --rv-stagger: 60ms;
+  --rv-cap: 2800ms;
+  --rv-chain: 0.8;
+  --rv-item: 720ms;
+  --rv-item-gap: 144ms;
+  /* held text (see the end) writes itself anyway after this, should the
+     script that lets go of it never run: longer than any opening */
+  --rv-hold-after: 6s;
+}
+
+/* on screen only: on paper everything is simply there */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .block:not([data-rv="done"]) .u {
+    animation: rv-in var(--rv-word) cubic-bezier(0.2, 0.6, 0.35, 1) backwards;
+    animation-delay: calc(var(--rv-at, 0ms) + var(--rv-i, 0) * var(--rv-step));
+  }
+
+  /* a drawing or a paragraph that carries the ink texture as its own
+     filter: a blur would stand in for the texture while it ran, so it only
+     fades */
+  .block:not([data-rv="done"]) .soft {
+    animation-name: rv-soft;
+  }
+
+  /* a whole paragraph or list item: no stagger inside it, they follow one
+     another once the page's heading is mostly written (or where the page
+     says, --rv-items-at), and wait below the fold, see reveal.tsx */
+  .p:not([data-rv]) {
+    animation: rv-in var(--rv-item) cubic-bezier(0.2, 0.6, 0.35, 1) backwards;
+    animation-delay: var(
+      --rv-d,
+      calc(
+        var(--rv-items-at, var(--rv-head-end, 0ms)) +
+        min(var(--rv-i, 0), 6) *
+        var(--rv-item-gap)
+      )
+    );
+  }
+
+  .p.soft:not([data-rv]) {
+    animation-name: rv-soft;
+  }
+
+  /* below the fold, waiting to be scrolled to (set by reveal.tsx) */
+  .p[data-rv="wait"] {
+    opacity: 0;
+  }
+
+  /* held: something else is still opening (the front page's name). the
+     words wait under another animation's name, so letting go (the script
+     drops data-rv-hold) starts them afresh from the first word. should the
+     script never run, the held ones write themselves after --rv-hold-after,
+     so nothing stays hidden. after the rules above, which they override */
+  [data-rv-hold] .block:not([data-rv="done"]) .u {
+    animation-name: rv-held;
+    animation-delay: calc(
+      var(--rv-hold-after) +
+      var(--rv-at, 0ms) +
+      var(--rv-i, 0) *
+      var(--rv-step)
+    );
+  }
+
+  [data-rv-hold] .block:not([data-rv="done"]) .soft {
+    animation-name: rv-held-soft;
+  }
+}
+
+@keyframes rv-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+@keyframes rv-soft {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the same two, under names of their own for held text (above) */
+@keyframes rv-held {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+@keyframes rv-held-soft {
+  from {
+    opacity: 0;
+  }
+}

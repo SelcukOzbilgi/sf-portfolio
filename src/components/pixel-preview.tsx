@@ -24,19 +24,56 @@ const HEIGHT = Math.round((WIDTH * 10) / 16);
 const STEPS = [5, 9, 16, 28, 52, 96];
 const STEP_MS = 55;
 
+// how far from the window's edges the card always stays
+const MARGIN = 12;
+// the card as drawn: the picture plus the white frame round it
+const OUTER_H = HEIGHT + 8;
+
+/** where the card sits for a link before any lean: centred above it when
+    there's room, otherwise below it, and kept inside the window */
+const place = (rect: DOMRect) => {
+  const left = Math.max(
+    MARGIN,
+    Math.min(
+      rect.left + rect.width / 2 - WIDTH / 2,
+      window.innerWidth - WIDTH - MARGIN,
+    ),
+  );
+  let top = rect.top - HEIGHT - MARGIN;
+  if (top < MARGIN) top = rect.bottom + 8;
+  return { left, top };
+};
+
 /*
  * keep the card near the pointer as it moves over the link: most of the way
  * to wherever the pointer is from the middle of the link, with a slight tilt.
  * the css eases it there quickly, so it trails the pointer only a touch.
+ * the lean is the last thing that moves it, so it's the lean that's held
+ * inside the window: on a wide screen there's room and it swings freely, on
+ * a phone it leans only as far as the edge allows.
  */
 export const follow = (e: React.PointerEvent<HTMLElement>) => {
   const card = document.querySelector<HTMLElement>(".preview");
   if (!card) return;
   const r = e.currentTarget.getBoundingClientRect();
-  // capped, so a long link doesn't swing it far or push it off the window
-  const cap = (n: number, most: number) => Math.max(-most, Math.min(most, n));
-  const dx = cap((e.clientX - (r.left + r.width / 2)) * 0.85, 70);
-  const dy = cap((e.clientY - (r.top + r.height / 2)) * 0.8, 14);
+  const cap = (n: number, lo: number, hi: number) =>
+    Math.max(lo, Math.min(hi, n));
+  // capped, so a long link doesn't swing it far
+  let dx = cap((e.clientX - (r.left + r.width / 2)) * 0.85, -70, 70);
+  let dy = cap((e.clientY - (r.top + r.height / 2)) * 0.8, -14, 14);
+  // then kept inside the window, allowing for the corners the tilt swings out
+  const { left, top } = place(r);
+  const turn = Math.abs(dx * 0.035 * (Math.PI / 180));
+  const spillX = ((Math.cos(turn) - 1) * WIDTH + Math.sin(turn) * OUTER_H) / 2;
+  const spillY = ((Math.cos(turn) - 1) * OUTER_H + Math.sin(turn) * WIDTH) / 2;
+  const room = (start: number, size: number, spill: number, view: number) => [
+    MARGIN + spill - start,
+    view - MARGIN - spill - size - start,
+  ];
+  const [minX, maxX] = room(left, WIDTH, spillX, window.innerWidth);
+  const [minY, maxY] = room(top, OUTER_H, spillY, window.innerHeight);
+  dx = minX > maxX ? 0 : cap(dx, minX, maxX);
+  dy = minY > maxY ? 0 : cap(dy, minY, maxY);
   card.style.setProperty("--dx", `${dx.toFixed(1)}px`);
   card.style.setProperty("--dy", `${dy.toFixed(1)}px`);
   card.style.setProperty("--tilt", `${(dx * 0.035).toFixed(2)}deg`);
@@ -160,21 +197,8 @@ export function PixelPreview({ hover }: { hover: Hover }) {
     };
   }, [src, video, open]);
 
-  // above the link when there's room, otherwise below it
-  let left = 0;
-  let top = 0;
-  if (hover) {
-    const { rect } = hover;
-    left = Math.max(
-      12,
-      Math.min(
-        rect.left + rect.width / 2 - WIDTH / 2,
-        window.innerWidth - WIDTH - 12,
-      ),
-    );
-    top = rect.top - HEIGHT - 12;
-    if (top < 12) top = rect.bottom + 8;
-  }
+  // above the link when there's room, otherwise below it (see place)
+  const { left, top } = hover ? place(hover.rect) : { left: 0, top: 0 };
 
   return (
     <div
@@ -187,3 +211,48 @@ export function PixelPreview({ hover }: { hover: Hover }) {
     </div>
   );
 }
+
+/**
+ * the handlers that bring up the screenshot for a link, for pages that only
+ * need the basics (the front page wires its own, in link()). a mouse brings
+ * it up, as on the front page, and so does the keyboard: tabbing onto the
+ * link shows it square over the link. escape puts it away, focus staying on
+ * the link, until the pointer comes back or focus leaves and returns. a touch
+ * doesn't bring it up, there's no hover
+ */
+export const peek = (
+  setHover: React.Dispatch<React.SetStateAction<Hover>>,
+  src: string,
+) => {
+  const close = () => setHover((h) => h && { ...h, open: false });
+  return {
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== "mouse") return;
+      follow(e);
+      setHover({
+        src,
+        rect: e.currentTarget.getBoundingClientRect(),
+        open: true,
+      });
+    },
+    onPointerMove: follow,
+    onPointerLeave: close,
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      // only the keyboard's focus: a click focuses the link too
+      if (!e.currentTarget.matches(":focus-visible")) return;
+      const card = document.querySelector<HTMLElement>(".preview");
+      for (const prop of ["--dx", "--dy", "--tilt"]) {
+        card?.style.removeProperty(prop);
+      }
+      setHover({
+        src,
+        rect: e.currentTarget.getBoundingClientRect(),
+        open: true,
+      });
+    },
+    onBlur: close,
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Escape") close();
+    },
+  };
+};
